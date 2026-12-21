@@ -1,4 +1,12 @@
 # Changelog
+## 0.14.0 — Ships & Exploration
+- Interactive six-room ship interiors, persistent crew positions, station-specific d20 checks and bridge piloting in eligible automatic campaigns.
+- Persistent space combat with weapons, evasive manoeuvres, shield restoration, retreat and actual hull damage; manual GM or rule-driven enemy rounds.
+- Salvage-based hull repairs and four functional upgrades.
+- Fuel-consuming daily surveys discover new planets and routes in the existing atlas; travel and scanning produce space events.
+- Cooperative expeditions through accepted alliances or Meet & Play links, with timeline/location checks and one contribution per campaign.
+- Additive migration 017 preserves existing ships, crew and subscription data.
+
 ## 0.13.0 — Intelligent Universe
 - Compact collapsible sidebar groups with active navigation and responsive layout.
 - Campaign-public memory, published session context and NPC dialogue via the existing Ollama AI GM.

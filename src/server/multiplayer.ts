@@ -1,3 +1,6 @@
+import {check,expeditionAvailable,contributeExpedition,DAY} from './ship-operations-rules.js';
+import type {Expedition,ExpeditionView} from '../shared/ship-operations.js';
+import type {Sheet} from '../shared/model.js';
 import {sharedPositionAllowed} from './world-rules.js';
 import {randomUUID,randomInt} from 'node:crypto';
 import type {Express,Request,Response,NextFunction} from 'express';
@@ -144,6 +147,64 @@ export function registerMultiplayer(app:Express,ctx:Ctx){
    if(b.action==='accept'){const a=await profile(db,c.id),p=await profile(db,other);need(a.enabled&&p.enabled,'Both campaigns must enable multiplayer');need(sameContinuity(asTimeline(a),asTimeline(p))&&sameContinuity(asTimeline(a),asTimeline(r)),'Continuity changed',409);
     if(r.kind==='meeting')need(timelineMatch(asTimeline(a),asTimeline(p))&&timelineMatch(asTimeline(a),asTimeline(r)),'Timeline changed before acceptance',409);}
    await db.query('UPDATE multiplayer_links SET status=? WHERE id=?',[b.action==='accept'?'accepted':'declined',id]);
+  });await Promise.all([ctx.notify(c.id),ctx.notify(other)]);res.json({ok:true});
+ }));
+ // Shared expeditions use the same two-campaign transaction and consent as Meet & Play.
+ type ExpeditionState={active:Expedition|null;history:Expedition[]};
+ const expeditionPath=base+'/links/:linkId/expedition';
+ async function readExpedition(db:DB,id:string):Promise<ExpeditionState>{
+  const [r]=await db.query('SELECT payload FROM shared_expeditions WHERE link_id=?',[id]);
+  return r?(typeof r.payload==='string'?JSON.parse(r.payload):r.payload):{active:null,history:[]};
+ }
+ const expeditionReady=(r:any,a:any,b:any,now=Date.now())=>r.status==='accepted'&&a?.enabled&&b?.enabled&&sameContinuity(asTimeline(a),asTimeline(r))&&expeditionAvailable(asTimeline(a),asTimeline(b),r.kind==='meeting'?asTimeline(r):null,r.scheduled_ms?Number(r.scheduled_ms):null,now);
+ app.get(expeditionPath,route(async(req,res)=>{
+  const {u,c}=await guard(req),id=uuid.parse(req.params.linkId),r=await linkById(pool,id,c.id),a=await profile(pool,c.id),b=await profile(pool,otherId(r,c.id));
+  need(r.status==='accepted'&&a.enabled&&b?.enabled,'Expedition unavailable',409);
+  const s=await readExpedition(pool,id),p=await planState(pool,c.id),mine=r.campaign_a===c.id?'a':'b';
+  const current=s.active&&s.active.finished===null?s.active:null;
+  const available=!!expeditionReady(r,a,b)&&(!current||expeditionAvailable(asTimeline(a),asTimeline(b),{continuity:current.continuity,era:current.era,date:current.date,location:current.location},null,Date.now()));
+  const view:ExpeditionView={...s,available,mine,canPlay:canPlay(c.role)&&(p.mode==='manual'||p.automatic),canStart:p.mode==='manual'?canManage(c.role):p.automatic&&canPlay(c.role)};res.json(view);
+ }));
+ app.post(expeditionPath,route(async(req,res)=>{
+  const {u,c}=await guard(req),id=uuid.parse(req.params.linkId),body=z.discriminatedUnion('action',[
+   z.object({action:z.literal('start')}).strict(),
+   z.object({action:z.literal('cancel'),id:uuid}).strict(),
+   z.object({action:z.literal('contribute'),id:uuid,shipId:uuid,characterId:uuid,task:z.enum(['survey','navigation','engineering'])}).strict()
+  ]).parse(req.body);
+  need(canPlay(c.role));const initial=await linkById(pool,id,c.id),other=otherId(initial,c.id);
+  await pair(c.id,other,async db=>{
+   const r=await linkById(db,id,c.id),a=await profile(db,c.id),b=await profile(db,other),p=await planState(db,c.id);
+   await activeSeat(db,c.id,u);
+   const s=await readExpedition(db,id),now=Date.now();
+   if(body.action==='cancel'){
+    await organizer(db,c.id,u,c);need(s.active&&s.active.id===body.id&&s.active.finished===null,'Expedition changed',409);
+    s.active!.finished=now;s.active!.outcome='Expedition cancelled by a campaign organizer.';
+   }else{
+    need(expeditionReady(r,a,b,now),'Expedition requires matching timeline, location and accepted multiplayer link',409);
+    need(p.mode==='manual'||p.automatic,'Automatic mode requires an active AI-enabled plan');
+    const partnerPlan=await planState(db,other);need(partnerPlan.mode==='manual'||partnerPlan.automatic,'Partner campaign is unavailable',409);
+    if(body.action==='start'){
+     if(p.mode==='manual')await organizer(db,c.id,u,c);
+     need(!s.active||(s.active.finished!==null&&now-s.active.started>=DAY),'An active expedition or cooldown exists',409);
+     if(s.active)s.history=[...s.history,s.active].slice(-10);
+     s.active={id:randomUUID(),title:'Frontier signal expedition',location:a.location,date:a.galaxy_date,era:a.era,continuity:a.continuity,started:now,finished:null,contributions:{},outcome:null};
+    }else{
+     const e=s.active;need(e&&e.id===body.id&&e.finished===null,'Expedition changed',409);
+     need(expeditionAvailable(asTimeline(a),asTimeline(b),{continuity:e!.continuity,era:e!.era,date:e!.date,location:e!.location},null,now),'Expedition timeline changed',409);
+     const [ch]=await db.query("SELECT ch.sheet FROM characters ch JOIN ships sh ON sh.campaign_id=ch.campaign_id JOIN galaxy_locations l ON l.id=sh.location_id AND l.campaign_id=sh.campaign_id WHERE ch.id=? AND ch.owner_id=? AND ch.status='active' AND ch.campaign_id=? AND sh.id=? AND sh.status IN ('active','docked') AND NOT l.hidden AND NOT l.archived AND (sh.owner_character_id=ch.id OR EXISTS(SELECT 1 FROM ship_crew sc WHERE sc.ship_id=sh.id AND sc.character_id=ch.id)) AND l.name IS NOT NULL",[body.characterId,u.id,c.id,body.shipId]);
+     need(ch,'Choose your own active crew member aboard an operational public ship');
+     const [loc]=await db.query('SELECT l.name,sh.stats FROM ships sh JOIN galaxy_locations l ON l.id=sh.location_id WHERE sh.id=? AND sh.campaign_id=?',[body.shipId,c.id]);
+     const [ops]=await db.query('SELECT payload FROM ship_operations WHERE ship_id=? AND campaign_id=?',[body.shipId,c.id]);
+     const stats=typeof loc.stats==='string'?JSON.parse(loc.stats):loc.stats,operation=ops?(typeof ops.payload==='string'?JSON.parse(ops.payload):ops.payload):null;
+     const sheet:Sheet=typeof ch.sheet==='string'?JSON.parse(ch.sheet):ch.sheet;
+     need(normalize(loc.name)===normalize(a.location)&&stats.hull>0&&sheet.health>0&&operation?.battle?.status!=='active','Crew and operational ship must be at the expedition location',409);
+     const slot=r.campaign_a===c.id?'a':'b';
+     need(!e!.contributions[slot],'Your campaign already contributed',409);
+     const task=body.task,skill=task==='survey'?'Perception':task==='navigation'?'Piloting':'Engineering';
+     contributeExpedition(e!,slot,{alias:a.alias,task,check:check(sheet,skill,12)},now);
+    }
+   }
+   await db.query('INSERT INTO shared_expeditions(link_id,payload) VALUES(?,?) ON DUPLICATE KEY UPDATE payload=VALUES(payload)',[id,JSON.stringify(s)]);
   });await Promise.all([ctx.notify(c.id),ctx.notify(other)]);res.json({ok:true});
  }));
  app.get(base+'/links/:linkId/turns',route(async(req,res)=>{

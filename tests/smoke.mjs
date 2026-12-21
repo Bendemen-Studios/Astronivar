@@ -342,6 +342,42 @@ assert.equal((await req(wp+'/action','POST',{action:'reveal',revision:wm.revisio
 assert.equal((await req(cb+'/automation','PUT',{enabled:true,dailyIncome:10,payroll:true},player.cookie)).status,403);
 assert.equal((await req(cb+'/automation','PUT',{enabled:false,dailyIncome:10,payroll:true},a.cookie)).status,200);
 assert.equal((await req(cb+'/automation','GET',undefined,a.cookie)).data.dailyIncome,10);
+// Ship operations, ownership, revision guard and shared expedition.
+const surveyChar=await req(path+'/characters','POST',{...char,name:'Survey crew'},player.cookie);assert.equal(surveyChar.status,201);
+const surveyShip=await req(path+'/ships','POST',{...shipBody,name:'Survey ship',ownerCharacterId:surveyChar.data.id,locationId:wpLoc.data.id,crew:[{characterId:surveyChar.data.id,duty:'Sensors'}]},a.cookie);assert.equal(surveyShip.status,201);
+const ops=path+'/ships/'+surveyShip.data.id+'/operations';
+assert.equal((await req(ops,'GET',undefined,player3.cookie)).status,404);
+assert.equal((await req(ops,'GET',undefined,player.cookie)).data.state.parts,0);
+const op=async(action,cookie=player.cookie)=>{const v=await req(ops,'GET',undefined,cookie);return req(ops,'POST',{revision:v.data.revision,...action},cookie);};
+assert.equal((await op({action:'move',characterId:surveyChar.data.id,station:'Sensors'})).status,400);
+assert.equal((await op({action:'move',characterId:npc.data.id,station:'Bridge'})).status,403);
+assert.equal((await op({action:'provision',parts:5})).status,403);
+assert.equal((await op({action:'provision',parts:5},a.cookie)).status,200);
+assert.equal((await op({action:'move',characterId:surveyChar.data.id,station:'Bridge'})).status,200);
+assert.equal((await req(ops,'POST',{action:'move',characterId:surveyChar.data.id,station:'Sensors',revision:1},player.cookie)).status,409);
+assert.equal((await op({action:'move',characterId:surveyChar.data.id,station:'Sensors'})).status,200);
+assert.equal((await op({action:'scan',characterId:surveyChar.data.id})).status,200);
+assert.equal((await op({action:'scan',characterId:surveyChar.data.id})).status,409);
+assert.equal((await op({action:'move',characterId:surveyChar.data.id,station:'Engineering'})).status,200);
+assert.equal((await op({action:'upgrade',characterId:surveyChar.data.id,upgrade:'Targeting array'})).status,200);
+assert.equal((await op({action:'upgrade',characterId:surveyChar.data.id,upgrade:'Targeting array'})).status,409);
+assert.equal((await op({action:'gmStart'},a.cookie)).status,200);
+assert.equal((await op({action:'gmRound'},a.cookie)).status,409);
+const blockedTravel=await req(path+'/ships/'+surveyShip.data.id+'/travel','POST',{routeId:rr.data.id,revision:(await req(ops,'GET',undefined,player.cookie)).data.revision},player.cookie);assert.equal(blockedTravel.status,409);
+assert.equal((await op({action:'abortBattle'},a.cookie)).status,200);
+const exp=mp+'/links/'+meet.data.id+'/expedition',partnerExp=otherMp+'/links/'+meet.data.id+'/expedition';
+assert.equal((await req(exp,'POST',{action:'start'},player.cookie)).status,403);
+assert.equal((await req(exp,'POST',{action:'start'},a.cookie)).status,200);
+const e=(await req(exp,'GET',undefined,player.cookie)).data.active;
+const ownContribution={action:'contribute',id:e.id,shipId:surveyShip.data.id,characterId:surveyChar.data.id,task:'survey'};
+assert.equal((await req(exp,'POST',ownContribution,player.cookie)).status,200);
+assert.equal((await req(exp,'POST',ownContribution,player.cookie)).status,409);
+assert.equal((await req(partnerExp,'POST',ownContribution,player3.cookie)).status,403);
+const partnerLoc=await req(otherPath+'/galaxy/locations','POST',{...place,name:body.location},player3.cookie);assert.equal(partnerLoc.status,201);
+const partnerChar=await req(otherPath+'/characters','POST',{...char,ownerId:player3.data.id,name:'Partner crew'},player3.cookie);assert.equal(partnerChar.status,201);
+const partnerShip=await req(otherPath+'/ships','POST',{...shipBody,name:'Partner ship',ownerCharacterId:partnerChar.data.id,locationId:partnerLoc.data.id,crew:[]},player3.cookie);assert.equal(partnerShip.status,201);
+assert.equal((await req(partnerExp,'POST',{...ownContribution,shipId:partnerShip.data.id,characterId:partnerChar.data.id},player3.cookie)).status,200);
+assert.ok((await req(exp,'GET',undefined,player.cookie)).data.active.outcome);
 const pos=mp+'/links/'+meet.data.id+'/position';
 assert.equal((await req(pos,'POST',{characterId:pc.data.id,x:2,y:2},player.cookie)).status,400);
 assert.equal((await req(pos,'POST',{characterId:pc.data.id,x:0,y:0},player.cookie)).status,200);
@@ -350,8 +386,6 @@ assert.equal((await req(otherMp+'/links/'+meet.data.id+'/turns','GET',undefined,
 assert.equal((await req(otherPath,'PATCH',{...body,galaxyDate:'2'},player3.cookie)).status,200);
 assert.equal((await req(mp+'/links/'+meet.data.id+'/turns','POST',{characterId:pc.data.id,action:'Out of sync.',roll:false},player.cookie)).status,409);
 assert.equal((await req(pos,'POST',{characterId:pc.data.id,x:2,y:0},player.cookie)).status,409);
-assert.equal((await req('/auth/logout','POST',undefined,player.cookie)).status,200);
-assert.equal((await req('/auth/me','GET',undefined,player.cookie)).status,401);
 console.log('Integration smoke passed');
 
 // Character & Progression: managed creation, ownership, revision and skill modifier.
@@ -371,3 +405,6 @@ assert.equal((await req(guidedPath+'/progression','POST',{action:'wound',wounds:
 const skillRoll=await req(path+'/rolls','POST',{kind:'numeric',source:'manual',formula:'1d20+99',skill:'Engineering',difficulty:15,values:[10],characterId:guided.data.id},player.cookie);
 assert.equal(skillRoll.status,201);assert.equal(skillRoll.data.total,15);assert.equal(skillRoll.data.formula,'1d20+5');
 console.log('Character progression smoke checks passed');
+
+assert.equal((await req('/auth/logout','POST',undefined,player.cookie)).status,200);
+assert.equal((await req('/auth/me','GET',undefined,player.cookie)).status,401);

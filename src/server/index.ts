@@ -32,6 +32,7 @@ import {VERSION,type User,type Campaign,type Role,canManage,canManageMembers} fr
 import {registerRpgRoutes} from './rpg-routes.js';
 import {registerAssetRoutes} from './asset-routes.js';
 import {AssetError} from './asset-rules.js';
+import {registerShipOperations} from './ship-operations.js';
 import {registerGalaxyRoutes} from './galaxy-routes.js';
 import {registerStoryRoutes} from './story-routes.js';
 import {registerLiveRoutes} from './live-routes.js';
@@ -169,6 +170,7 @@ registerAiGm(app,{requireUser,campaign,notify});
 const startIntelligence=registerIntelligence(app,{requireUser,campaign,notify});
 registerRpgRoutes(app,{requireUser,campaign,notify,fail:(status,message)=>{throw new HttpError(status,message);}});
 registerAssetRoutes(app,{requireUser,campaign,notify,fail:(status,message)=>{throw new HttpError(status,message);}});
+registerShipOperations(app,{requireUser,campaign,notify});
 registerGalaxyRoutes(app,{requireUser,campaign,notify,fail:(status,message)=>{throw new HttpError(status,message);}});
 registerLiveRoutes(app,io,{requireUser,auth,campaign,notify,fail:(status,message)=>{throw new HttpError(status,message);}});
 registerEconomyRoutes(app,{requireUser,campaign,notify,fail:(status,message)=>{throw new HttpError(status,message);}});

@@ -1,8 +1,45 @@
-# Astronivar — Campaign Command v0.13.0
+# Astronivar — Campaign Command v0.14.0
 
 Een zelfstandige Nederlandse/Engelse webapp voor een permanente tabletop
 space-opera-campagne, ontworpen voor zelfhosting. Compatibel met elke eigen
 campagnetijdlijn; officiële spelregels blijven extern. Een oorspronkelijk sciencefiction-universum met eigen facties, locaties en catalogus.
+
+## v0.14.0 — Ships & Exploration
+
+Open Galaxy → Ships → select a ship → Aboard ship. Existing active crew (including
+the owning character) start in Crew quarters; move between connected rooms.
+Each player controls only their own active crew; the GM can also control unowned
+NPC crew and start/advance/end battles without playing a character. A valid
+automatic campaign lets assigned crew on the Bridge travel with shared ships.
+Travel and edits are blocked while a space battle is active.
+
+Weapons fire (Marksmanship), Bridge evasion/retreat (Piloting), and Engineering
+shield restoration use server-generated d20 skill checks. One action per station
+per round. The GM advances the enemy round in manual mode; in eligible automatic
+mode an active crew member can advance the rule-driven enemy turn. Combat damages
+actual shield and hull values; defeat disables the ship without killing crew.
+A crew-triggered automatic encounter has a 15-minute cooldown.
+Victory grants 3 salvage parts. Repairs consume one salvage part and restore 25%
+of maximum hull (40% with Repair drone); four functional upgrades cost 3 parts each.
+Manual GMs can provision parts. Legacy free-text upgrades remain unchanged.
+
+Sensors can scan once every 24 hours per ship using one fuel and a Perception d20
+check (DC 12); a successful scan creates an original planet and route on the
+existing campaign atlas and grants two parts. Scans and some public journeys
+generate a pending space event, resolved from the Bridge. A successful discovery
+does not move the campaign or change its galactic date.
+
+Multiplayer → accepted alliance or Meet & Play → Shared expedition. Both public
+profiles must be enabled and match continuity, era, date and location; meetings
+also honor the agreed time/location. Each campaign contributes one own active crew
+member aboard an operational public ship at the rendezvous. Survey, piloting or
+engineering checks determine a shared narrative outcome; no private character data,
+credits or inventories are exchanged. Manual organizers start expeditions and
+can cancel; eligible automatic players can start them. One start per 24 hours per
+link; the latest ten past expeditions are retained.
+
+Migration 017 adds separate operation and expedition JSON tables, without
+rewriting previous ships, character sheets or subscription data.
 
 ## v0.13.0 — Intelligent Universe
 

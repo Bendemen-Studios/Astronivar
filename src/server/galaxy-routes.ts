@@ -1,3 +1,7 @@
+import {canBridgePilot,newOperations} from './ship-operations-rules.js';
+import type {ShipOperations} from '../shared/ship-operations.js';
+import type {Sheet} from '../shared/model.js';
+import {ensureNoSpaceBattle,recordTravelEvent,readOperations} from './ship-operations.js';
 import {planState} from './plan-db.js';
 import {normalize} from './multiplayer-rules.js';
 import type {Express,Request,Response,NextFunction} from 'express';
@@ -44,14 +48,14 @@ async function crewWrite(conn:PoolConnection,shipId:string,crew:ShipDraft['crew'
 async function shipEvent(conn:PoolConnection,c:Campaign,u:User,shipId:string,action:ShipEvent['action'],from:string|null,to:string|null,route?:GalaxyRoute){
  await conn.query('INSERT INTO ship_events(campaign_id,ship_id,actor_id,action,from_location,to_location,route_id,route_name,hours,fuel_cost) VALUES (?,?,?,?,?,?,?,?,?,?)',[c.id,shipId,u.id,action,from,to,route?.id??null,route?.name??null,route?.hours??null,route?.fuelCost??null]);
 }
-const shipJoin="SELECT s.*,ch.name AS owner_name,ch.owner_id AS owner_user,ch.status AS owner_status,l.name AS location_name,l.hidden AS location_hidden,l.archived AS location_archived FROM ships s LEFT JOIN characters ch ON ch.id=s.owner_character_id LEFT JOIN galaxy_locations l ON l.id=s.location_id";
+const shipJoin="SELECT s.*,ch.name AS owner_name,ch.owner_id AS owner_user,ch.status AS owner_status,l.name AS location_name,l.hidden AS location_hidden,l.archived AS location_archived,op.payload AS operations FROM ships s LEFT JOIN characters ch ON ch.id=s.owner_character_id LEFT JOIN galaxy_locations l ON l.id=s.location_id LEFT JOIN ship_operations op ON op.ship_id=s.id AND op.campaign_id=s.campaign_id";
 const shipScope="( ?=TRUE OR s.owner_character_id IS NULL OR (?=TRUE AND (ch.owner_id=? OR EXISTS(SELECT 1 FROM ship_crew sc JOIN characters member ON member.id=sc.character_id WHERE sc.ship_id=s.id AND member.owner_id=?))))";
 async function canSeeShip(c:Campaign,u:User,id:string){
  const rows=await query(shipJoin+' WHERE s.campaign_id=? AND s.id=? AND '+shipScope,[c.id,id,canManage(c.role),c.role==='player',u.id,u.id]);if(!rows.length)throw new GalaxyError(404,'Ship not found');return rows[0];
 }
-function toShip(r:any,crew:Ship['crew'],c:Campaign,u:User):Ship{
+function toShip(r:any,crew:Ship['crew'],c:Campaign,u:User,crewPilot=false):Ship{
  const restricted=!!r.location_id&&!canManage(c.role)&&(!!r.location_hidden||!!r.location_archived);
- return {id:r.id,name:r.name,shipClass:r.ship_class,ownerCharacterId:r.owner_character_id,ownerName:r.owner_name,locationId:restricted?null:r.location_id,locationName:restricted?null:r.location_name,locationRestricted:restricted,status:r.status,stats:json(r.stats),notes:r.notes,upgrades:json(r.upgrades),crew,revision:Number(r.revision),canTravel:!restricted&&!!r.location_id&&canTravelShip(c.role,u.id,r.owner_user,r.owner_status,r.status)};
+ return {id:r.id,name:r.name,shipClass:r.ship_class,ownerCharacterId:r.owner_character_id,ownerName:r.owner_name,locationId:restricted?null:r.location_id,locationName:restricted?null:r.location_name,locationRestricted:restricted,status:r.status,stats:json(r.stats),notes:r.notes,upgrades:json(r.upgrades),crew,revision:Number(r.revision),canTravel:!restricted&&!!r.location_id&&(!r.operations||json<ShipOperations>(r.operations).battle?.status!=='active')&&(canTravelShip(c.role,u.id,r.owner_user,r.owner_status,r.status)||crewPilot)};
 }
 export function registerGalaxyRoutes(app:Express,ctx:Context){
  const path='/api/campaigns/:id';
@@ -98,10 +102,13 @@ export function registerGalaxyRoutes(app:Express,ctx:Context){
  app.get(path+'/ships',route(async(req,res)=>{
   const {u,c}=await guard(req),gm=canManage(c.role),g=await world(c);
   const rows=await query(shipJoin+' WHERE s.campaign_id=? AND '+shipScope+' ORDER BY s.name',[c.id,gm,c.role==='player',u.id,u.id]);
-  const allCrew=await query('SELECT sc.ship_id,sc.character_id,sc.duty,ch.name FROM ship_crew sc JOIN ships s ON s.id=sc.ship_id JOIN characters ch ON ch.id=sc.character_id WHERE s.campaign_id=? ORDER BY ch.name',[c.id]);
+  const allCrew=await query('SELECT sc.ship_id,sc.character_id,sc.duty,ch.name,ch.owner_id,ch.status,ch.sheet FROM ship_crew sc JOIN ships s ON s.id=sc.ship_id JOIN characters ch ON ch.id=sc.character_id WHERE s.campaign_id=? ORDER BY ch.name',[c.id]);
   const crewMap=new Map<string,Ship['crew']>();for(const m of allCrew){const a=crewMap.get(m.ship_id)??[];a.push({characterId:m.character_id,duty:m.duty,name:m.name});crewMap.set(m.ship_id,a);}
   const characters=gm?await query('SELECT id,name,status FROM characters WHERE campaign_id=? ORDER BY name',[c.id]):[];
-  res.json({...g,ships:rows.map((r:any)=>toShip(r,crewMap.get(r.id)??[],c,u)),characters});
+  const auto=c.role==='player'&&(await planState(pool,c.id)).automatic;
+  const pilotMap=new Map<string,{id:string;owner_id:string|null;status:string;sheet:Sheet}[]>();
+  if(auto)for(const m of allCrew){const a=pilotMap.get(m.ship_id)??[];a.push({id:m.character_id,owner_id:m.owner_id,status:m.status,sheet:json<Sheet>(m.sheet)});pilotMap.set(m.ship_id,a);}
+  res.json({...g,ships:rows.map((r:any)=>toShip(r,crewMap.get(r.id)??[],c,u,auto&&['docked','active'].includes(r.status)&&canBridgePilot(r.operations?json<ShipOperations>(r.operations):newOperations(),u.id,pilotMap.get(r.id)??[]))),characters});
  }));
  app.post(path+'/ships',route(async(req,res)=>{
   const {u,c}=await gmGuard(req),b=shipSchema.parse(req.body),id=randomUUID();
@@ -113,6 +120,7 @@ export function registerGalaxyRoutes(app:Express,ctx:Context){
   const {u,c}=await gmGuard(req),{ship:b,revision}=z.object({ship:shipSchema,revision:revisionSchema}).strict().parse(req.body);
   await tx(c.id,async conn=>{
    const rows=await conn.query('SELECT * FROM ships WHERE id=? AND campaign_id=? FOR UPDATE',[req.params.shipId,c.id]);if(!rows.length)throw new GalaxyError(404,'Ship not found');const prev=rows[0];
+   await ensureNoSpaceBattle(conn,c.id,prev.id);
    if(Number(prev.revision)!==revision)throw new GalaxyError(409,'Ship changed; reopen before saving');
    await validateShip(conn,c,b,prev.location_id);
    await conn.query('UPDATE ships SET owner_character_id=?,location_id=?,name=?,ship_class=?,status=?,stats=?,notes=?,upgrades=?,revision=revision+1 WHERE campaign_id=? AND id=?',[b.ownerCharacterId,b.locationId,b.name,b.shipClass,b.status,JSON.stringify(b.stats),b.notes,JSON.stringify(b.upgrades),c.id,prev.id]);
@@ -125,8 +133,14 @@ export function registerGalaxyRoutes(app:Express,ctx:Context){
   const result=await tx(c.id,async conn=>{
    const rows=await conn.query('SELECT * FROM ships WHERE campaign_id=? AND id=? FOR UPDATE',[c.id,req.params.shipId]);if(!rows.length)throw new GalaxyError(404,'Ship not found');
    const ship=rows[0],stats=json<ShipDraft['stats']>(ship.stats);
+   await ensureNoSpaceBattle(conn,c.id,ship.id);
    const owner=ship.owner_character_id?(await conn.query('SELECT owner_id,status FROM characters WHERE campaign_id=? AND id=? FOR UPDATE',[c.id,ship.owner_character_id]))[0]:null;
-   if(!canTravelShip(c.role,u.id,owner?.owner_id??null,owner?.status??null,ship.status))throw new GalaxyError(403,'Ship cannot travel');
+   if(!canTravelShip(c.role,u.id,owner?.owner_id??null,owner?.status??null,ship.status)){
+    const p=await planState(conn,c.id);
+    if(c.role!=='player'||!p.automatic||!p.members.some(m=>m.user_id===u.id&&(m.role==='player'||m.player_mode))||!['docked','active'].includes(ship.status))throw new GalaxyError(403,'Ship cannot travel');
+    const crew=await conn.query('SELECT ch.id,ch.owner_id,ch.status,ch.sheet FROM ship_crew sc JOIN characters ch ON ch.id=sc.character_id WHERE sc.ship_id=? AND ch.campaign_id=? AND ch.owner_id=?',[ship.id,c.id,u.id]);
+    if(!canBridgePilot(await readOperations(conn,c.id,ship.id),u.id,crew.map((m:any)=>({...m,sheet:json<Sheet>(m.sheet)}))))throw new GalaxyError(403,'An active crew pilot on the bridge is required');
+   }
    if(Number(ship.revision)!==b.revision)throw new GalaxyError(409,'Ship changed; reopen before saving');
    const routes=await conn.query('SELECT * FROM galaxy_routes WHERE campaign_id=? AND id=? FOR UPDATE',[c.id,b.routeId]);if(!routes.length)throw new GalaxyError(404,'Route not found');const r=routeRow(routes[0]);
    const origin=await requireLocation(conn,c,r.originId),destination=await requireLocation(conn,c,r.destinationId);
@@ -134,6 +148,7 @@ export function registerGalaxyRoutes(app:Express,ctx:Context){
    const moved=travelOutcome(ship.location_id,r,stats.fuel);
    await conn.query("UPDATE ships SET location_id=?,status='docked',stats=?,revision=revision+1 WHERE campaign_id=? AND id=?",[moved.destination,JSON.stringify({...stats,fuel:moved.fuel}),c.id,ship.id]);
    await shipEvent(conn,c,u,ship.id,'travel',ship.location_id,moved.destination,r);
+   if(!origin.hidden&&!destination.hidden)await recordTravelEvent(conn,c.id,ship.id);
    if(b.party){
     if(!canManage(c.role)&&!(await planState(conn,c.id)).automatic)throw new GalaxyError(403,'Only a GM or automatic campaign may move the party');
     const [party]=await conn.query('SELECT location FROM campaigns WHERE id=?',[c.id]),from=ship.location_id===origin.id?origin:destination,to=moved.destination===origin.id?origin:destination;

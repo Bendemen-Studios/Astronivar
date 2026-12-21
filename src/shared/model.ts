@@ -10,7 +10,7 @@ export const canManageMembers=(role:Role)=>['admin','gm'].includes(role);
 export const moduleRegistry = [
  ['characters','Personages','Characters','0.12'],['dice','Dobbelstenen','Dice roller','0.2'],
  ['inventory','Inventaris','Inventory','0.3'],['banking','Bankieren','Banking','0.3'],
- ['galaxy','Galaxykaart','Galaxy map','0.4'],['ships','Ruimteschepen','Ships','0.4'],
+ ['galaxy','Galaxykaart','Galaxy map','0.4'],['ships','Ruimteschepen','Ships','0.14'],
  ['catalog','Catalogus','Catalog','0.4.1'],['live','Speeltafel','Play table','0.4.1'],
  ['missions','Missies','Missions','0.5'],['factions','Facties','Factions','0.5'],
  ['npcs','NPC-beheer','NPC management','0.5'],['combat','Gevechten & battlemap','Encounters & battlemap','0.5'],['table','Tafelweergave','Table display','0.5'],['history','Geschiedenis','History','0.5'],
@@ -24,7 +24,7 @@ export const moduleRegistry = [
  ['research','Onderzoek','Research','2.2'],['crafting','Productie','Crafting','2.2']
 ] as const;
 
-export const VERSION='0.13.0';
+export const VERSION='0.14.0';
 export type CharacterStatus='active'|'retired'|'deceased';
 export type Rating={name:string;value:number};
 export type Sheet={progression?:Progression;health:number;maxHealth:number;strain:number;maxStrain:number;attributes:Rating[];skills:Rating[];notes:string};
