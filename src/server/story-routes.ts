@@ -1,3 +1,5 @@
+import {applyDamage} from './progression-rules.js';
+import type {Sheet} from '../shared/model.js';
 import {planState} from './plan-db.js';
 import type {Express,Request,Response,NextFunction} from 'express';
 import type {PoolConnection} from 'mariadb';
@@ -81,6 +83,12 @@ export function registerStoryRoutes(app:Express,ctx:Context){
     if(!freeCell(s,token,except))ctx.fail(400,'Cell is blocked or occupied');
     if(token.characterId){const chars=await conn.query('SELECT id FROM characters WHERE campaign_id=? AND id=? AND status=\'active\'',[c.id,token.characterId]);if(!chars.length)ctx.fail(400,'Character must be active in this campaign');if(s.tokens.some(t=>t.id!==except&&t.characterId===token.characterId))ctx.fail(409,'Character already has a token');}
    }
+   async function persistDamage(target:typeof s.tokens[number],damage:number){
+    if(!s.progressionLinked||!target.characterId||damage<=0)return;
+    const [ch]=await conn.query("SELECT sheet FROM characters WHERE campaign_id=? AND id=? AND status='active' FOR UPDATE",[c.id,target.characterId]);if(!ch)return;
+    const before=json<Sheet>(ch.sheet),after=applyDamage(before,damage);if(after===before)return;
+    await conn.query('UPDATE characters SET sheet=?,revision=revision+1 WHERE campaign_id=? AND id=?',[JSON.stringify(after),c.id,target.characterId]);
+   }
    if(b.action==='add'){
     requireGm(gm);if(s.tokens.length>=80)ctx.fail(400,'Token limit reached');const t={...b.token,id:randomUUID()};await validateToken(t);s.tokens.push(t);if(!s.turnId)advanceTurn(s);
    }else if(b.action==='edit'){
@@ -98,14 +106,14 @@ export function registerStoryRoutes(app:Express,ctx:Context){
    }else if(b.action==='attack'){
     const actor=await control(b.id),target=tokenFor(b.targetId);if(!gm&&target.hidden)ctx.fail(404,'Token not found');if(!gm&&target.team!=='enemy')ctx.fail(403,'Choose an enemy token');
     let result;try{result=attackResult(s,actor,target);}catch(err){ctx.fail(400,err instanceof Error?err.message:'Attack unavailable');}
-    target.hp=result!.remaining;s.attacked=true;
+    await persistDamage(target,target.hp-result!.remaining);target.hp=result!.remaining;s.attacked=true;
     const text='Attack against '+target.name+' · d20 '+result!.face+' → '+result!.total+' · '+(result!.hit?result!.damage+' damage':'miss');
     const hidden=actor.hidden||target.hidden;s.actions=[...(s.actions||[]),{id:randomUUID(),tokenId:actor.id,name:actor.name,text,round:s.round,hidden}].slice(-50);await log(conn,c,u,text,hidden);
    }else if(b.action==='auto-turn'){
     if(!(await planState(conn,c.id)).automatic)ctx.fail(403,'Automatic encounters require an active AI plan');
     const actor=s.tokens.find(t=>t.id===s.turnId);if(!actor||actor.team!=='enemy'||actor.hp<=0||actor.hidden)ctx.fail(409,'No automatic enemy turn available');
     const targets=s.tokens.filter(t=>t.team==='player'&&t.hp>0&&!t.hidden).sort((a,b)=>Math.abs(a.x-actor!.x)+Math.abs(a.y-actor!.y)-Math.abs(b.x-actor!.x)-Math.abs(b.y-actor!.y));const target=targets[0];
-    let text='Enemy waits';if(target){try{const result=attackResult(s,actor!,target);target.hp=result.remaining;text='Enemy attack against '+target.name+' · d20 '+result.face+' · '+(result.hit?result.damage+' damage':'miss');}catch{
+    let text='Enemy waits';if(target){let result:ReturnType<typeof attackResult>|undefined;try{result=attackResult(s,actor!,target);}catch{}if(result){await persistDamage(target,target.hp-result.remaining);target.hp=result.remaining;text='Enemy attack against '+target.name+' · d20 '+result.face+' · '+(result.hit?result.damage+' damage':'miss');}else{
      const options=[{x:actor!.x+1,y:actor!.y},{x:actor!.x-1,y:actor!.y},{x:actor!.x,y:actor!.y+1},{x:actor!.x,y:actor!.y-1}].filter(p=>freeCell(s,p)&&Math.abs(p.x-target.x)+Math.abs(p.y-target.y)<Math.abs(actor!.x-target.x)+Math.abs(actor!.y-target.y));if(options.length&&s.movesLeft>0){Object.assign(actor!,options[0]);text='Enemy advances';}
     }}
     s.actions=[...(s.actions||[]),{id:randomUUID(),tokenId:actor!.id,name:actor!.name,text,round:s.round,hidden:false}].slice(-50);await log(conn,c,u,text);advanceTurn(s);
@@ -116,7 +124,7 @@ export function registerStoryRoutes(app:Express,ctx:Context){
    }else if(b.action==='advance'){
     if(!gm){if(!s.turnId)ctx.fail(403,'Not your turn');await control(s.turnId!);}advanceTurn(s);
    }else if(b.action==='end'){
-    requireGm(gm);await conn.query('UPDATE encounters SET ended_at=UTC_TIMESTAMP(3),revision=revision+1 WHERE id=?',[id]);await log(conn,c,u,'Encounter ended: '+s.name+' · round '+s.round);return;
+    if(!gm){const plan=await planState(conn,c.id);if(!plan.automatic||!s.progressionLinked||!s.tokens.some(t=>t.team==='enemy')||!s.tokens.some(t=>t.team==='player')||(s.tokens.some(t=>t.team==='enemy'&&t.hp>0)&&s.tokens.some(t=>t.team==='player'&&t.hp>0)))ctx.fail(403,'Only a finished automatic encounter can be ended');}await conn.query('UPDATE encounters SET ended_at=UTC_TIMESTAMP(3),revision=revision+1 WHERE id=?',[id]);await log(conn,c,u,'Encounter ended: '+s.name+' · round '+s.round);return;
    }
    await conn.query('UPDATE encounters SET state=?,revision=revision+1 WHERE id=?',[JSON.stringify(s),id]);
   });

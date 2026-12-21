@@ -10,6 +10,8 @@ import {type WorldState,cellIndex,distance,inside} from '../shared/world.js';
 import {generateWorld,worldAction,projectWorld,revealAround,canTraverse,isRevealed,siteQuest,aiWorldSchema,siteActivity} from './world-rules.js';
 import {planState} from './plan-db.js';
 import {TIERS} from '../shared/plans.js';
+import {combatProfile,abilityModifier} from '../shared/progression.js';
+import {rewardProgression} from './progression-rules.js';
 import {newStory,newToken,type BattleState} from '../shared/story.js';
 import {normalize,timelineMatch,locationMatch} from './multiplayer-rules.js';
 import {getNoteProvider,ollamaURL} from './note-ai.js';
@@ -91,7 +93,8 @@ export function registerWorldRoutes(app:Express,ctx:Ctx){
     need(!(await db.query('SELECT id FROM encounters WHERE campaign_id=? AND ended_at IS NULL',[c.id])).length,'An encounter is already active',409);
     const party=await db.query("SELECT id,name,sheet FROM characters WHERE campaign_id=? AND status='active'",[c.id]);const tokens=s.tokens.filter(t=>party.some((ch:any)=>ch.id===t.characterId)&&distance(t,site!)<=1).slice(0,18);
     need(tokens.length>0,'Bring at least one active character to the site',409);
-    const state:BattleState={name:('Encounter · '+site!.name).slice(0,120),width:12,height:8,round:1,turnId:null,movesLeft:0,blocked:[{x:5,y:2},{x:5,y:5}],actions:[],tokens:tokens.map((t,i)=>{const ch=party.find((c:any)=>c.id===t.characterId),sheet=typeof ch.sheet==='string'?JSON.parse(ch.sheet):ch.sheet;return {...newToken(),id:randomUUID(),name:ch.name,characterId:ch.id,team:'player',hp:sheet.health,maxHp:sheet.maxHealth,initiative:randomInt(1,21),x:1+i%3,y:1+Math.floor(i/3)};})};
+    const equipped=await db.query('SELECT character_id,name,category,quantity,equipped FROM inventory_items WHERE campaign_id=? AND equipped>0 ORDER BY name,id',[c.id]);
+    const state:BattleState={progressionLinked:true,name:('Encounter · '+site!.name).slice(0,120),width:12,height:8,round:1,turnId:null,movesLeft:0,blocked:[{x:5,y:2},{x:5,y:5}],actions:[],tokens:tokens.map((t,i)=>{const ch=party.find((c:any)=>c.id===t.characterId),sheet=typeof ch.sheet==='string'?JSON.parse(ch.sheet):ch.sheet;const gear=combatProfile(sheet,equipped.filter((i:any)=>i.character_id===ch.id));return {...newToken(),...(gear?{defense:gear.defense,attackBonus:gear.attackBonus,damageDie:gear.damageDie,attackRange:gear.attackRange}:{}),id:randomUUID(),name:ch.name,characterId:ch.id,team:'player',hp:sheet.health,maxHp:sheet.maxHealth,initiative:randomInt(1,21)+(sheet.progression?abilityModifier(sheet.progression,'Agility'):0),x:1+i%3,y:1+Math.floor(i/3)};})};
     state.tokens.push({...newToken(),id:randomUUID(),name:'Relay security drone',team:'enemy',x:9,y:4,initiative:randomInt(1,21),hp:6+tokens.length*2,maxHp:6+tokens.length*2});
     const {advanceTurn}=await import('./story-rules.js');advanceTurn(state);await db.query('INSERT INTO encounters(id,campaign_id,state) VALUES(?,?,?)',[randomUUID(),c.id,JSON.stringify(state)]);
    }else if(b.action==='quest'){
@@ -102,7 +105,10 @@ export function registerWorldRoutes(app:Express,ctx:Ctx){
     need(p.gm||p.automatic&&explore,'Reward claim unavailable');need(s.sites.some(x=>x.questId===b.questId&&(p.gm||isRevealed(s,x))),'Quest not found',404);
     const [r]=await db.query('SELECT r.amount,r.claimed,q.data FROM planetary_rewards r JOIN story_entries q ON q.id=r.quest_id WHERE r.campaign_id=? AND r.quest_id=? AND q.visible FOR UPDATE',[c.id,b.questId]);need(r&&!r.claimed,'Reward already claimed or unavailable',409);
     const q=typeof r.data==='string'?JSON.parse(r.data):r.data;need(q.status==='completed'&&q.objectives.length>0&&q.objectives.every((o:any)=>o.done),'Complete all quest objectives first',409);const amount=Number(r.amount),balance=nextBalance(treasury,amount);
-    await writeBalance(db,c,'treasury',balance);await db.query("INSERT INTO credit_transactions(campaign_id,request_id,actor_id,kind,to_ref,to_name,amount,to_balance,note) VALUES(?,?,?,'deposit','treasury','Campaign treasury',?,?,?)",[c.id,randomUUID(),u.id,amount,balance,('Planetary quest reward: '+q.name).slice(0,300)]);await db.query('UPDATE planetary_rewards SET claimed=TRUE WHERE quest_id=?',[b.questId]);
+    await writeBalance(db,c,'treasury',balance);await db.query("INSERT INTO credit_transactions(campaign_id,request_id,actor_id,kind,to_ref,to_name,amount,to_balance,note) VALUES(?,?,?,'deposit','treasury','Campaign treasury',?,?,?)",[c.id,randomUUID(),u.id,amount,balance,('Planetary quest reward: '+q.name).slice(0,300)]);// Once-only character XP is tied to the same locked planetary reward.
+    const participants=await db.query("SELECT ch.id,ch.sheet,ch.xp_total,ch.xp_available FROM quest_participants qp JOIN characters ch ON ch.id=qp.character_id JOIN campaign_members cm ON cm.campaign_id=ch.campaign_id AND cm.user_id=qp.user_id WHERE qp.quest_id=? AND ch.campaign_id=? AND ch.owner_id=qp.user_id AND ch.status='active' AND cm.role<>'spectator' AND EXISTS (SELECT 1 FROM quest_contributions qc WHERE qc.quest_id=qp.quest_id AND qc.user_id=qp.user_id) FOR UPDATE",[b.questId,c.id]);
+    for(const ch of participants){const sheet=typeof ch.sheet==='string'?JSON.parse(ch.sheet):ch.sheet;if(!sheet.progression)continue;const reward=rewardProgression(sheet.progression,Number(ch.xp_total),Number(ch.xp_available));sheet.progression=reward.progression;await db.query('UPDATE characters SET sheet=?,xp_total=?,xp_available=?,revision=revision+1 WHERE campaign_id=? AND id=?',[JSON.stringify(sheet),reward.xpTotal,reward.xpAvailable,c.id,ch.id]);}
+    await db.query('UPDATE planetary_rewards SET claimed=TRUE WHERE quest_id=?',[b.questId]);
    }
    await save(db,c.id,id,s);
   });await ctx.notify(c.id);res.json({ok:true});

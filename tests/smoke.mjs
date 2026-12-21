@@ -336,3 +336,21 @@ assert.equal((await req(pos,'POST',{characterId:pc.data.id,x:2,y:0},player.cooki
 assert.equal((await req('/auth/logout','POST',undefined,player.cookie)).status,200);
 assert.equal((await req('/auth/me','GET',undefined,player.cookie)).status,401);
 console.log('Integration smoke passed');
+
+// Character & Progression: managed creation, ownership, revision and skill modifier.
+const guided=await req(path+'/characters','POST',{...char,name:'Guided character',progressionStart:{archetype:'Engineer',specialty:'Engineering'}},player.cookie);
+assert.equal(guided.status,201);assert.equal(guided.data.sheet.progression.archetype,'Engineer');
+assert.equal(guided.data.sheet.maxHealth,10);
+const guidedPath=path+'/characters/'+guided.data.id;
+const forged=structuredClone(guided.data);forged.sheet.progression.ranks.Engineering=5;
+assert.equal((await req(guidedPath,'PATCH',{character:forged,revision:guided.data.revision},player.cookie)).status,403);
+assert.equal((await req(guidedPath+'/progression','POST',{action:'train',skill:'Engineering',revision:guided.data.revision},player.cookie)).status,409);
+const awarded=await req(guidedPath,'PATCH',{character:{...guided.data,xpTotal:100,xpAvailable:100},revision:guided.data.revision},a.cookie);assert.equal(awarded.status,200);
+const trained=await req(guidedPath+'/progression','POST',{action:'train',skill:'Engineering',revision:awarded.data.revision},player.cookie);
+assert.equal(trained.status,200);assert.equal(trained.data.xpAvailable,75);assert.equal(trained.data.sheet.progression.ranks.Engineering,1);
+assert.equal((await req(guidedPath+'/progression','POST',{action:'train',skill:'Engineering',revision:awarded.data.revision},player.cookie)).status,409);
+assert.equal((await req(path+'/characters/'+npc.data.id+'/progression','GET',undefined,player.cookie)).status,403);
+assert.equal((await req(guidedPath+'/progression','POST',{action:'wound',wounds:3,revision:trained.data.revision},player.cookie)).status,403);
+const skillRoll=await req(path+'/rolls','POST',{kind:'numeric',source:'manual',formula:'1d20+99',skill:'Engineering',difficulty:15,values:[10],characterId:guided.data.id},player.cookie);
+assert.equal(skillRoll.status,201);assert.equal(skillRoll.data.total,15);assert.equal(skillRoll.data.formula,'1d20+5');
+console.log('Character progression smoke checks passed');

@@ -1,8 +1,37 @@
-# Astronivar — Campaign Command v0.11.3
+# Astronivar — Campaign Command v0.12.0
 
 Een zelfstandige Nederlandse/Engelse webapp voor een permanente tabletop
 space-opera-campagne, ontworpen voor zelfhosting. Compatibel met elke eigen
 campagnetijdlijn; officiële spelregels blijven extern. Een oorspronkelijk sciencefiction-universum met eigen facties, locaties en catalogus.
+
+## v0.12.0 — Character & Progression
+
+The Characters screen offers a three-step creation wizard or free-form character creation.
+Choose Vanguard, Pathfinder, Engineer, Diplomat or Medic and a specialty skill.
+Older characters can opt into structured progression without replacing their health, XP,
+custom attributes or notes. Structured skill checks use server-calculated d20 modifiers,
+difficulty 1–40, and either physical or digital dice. The specialty adds +2.
+
+Earn 1 level per 100 total XP, up to 20; train each skill up to the lesser of level and
+rank 5 for 25 XP times the next rank. GM awards XP through the existing editor.
+Claiming a planetary quest reward once also awards 25 XP to active enrolled characters
+whose owners contributed to the quest, when structured progression is enabled.
+Achievements derive from milestones, training and planetary expeditions.
+
+Equip owned items via Inventory (category Weapon, Armor or Defense); generated encounters
+snapshot defense, attack bonus, damage dice and range; Pulse carbine is d8/range 6, other
+weapons d6/range 4, unarmed d4/range 1. Armor adds 2 defense, shield adds 1, non-stacking.
+Generated encounters persist actual damage on progression sheets; falling to zero adds
+one wound (max 3, -1 modifier per wound). Manually created encounters remain independently
+managed by the GM. Manual recovery is GM-controlled; eligible automatic parties can rest
+once per UTC day outside encounters, restoring half max health (round up), clearing strain
+and removing one wound. Automatic generated encounters can be archived by eligible players
+once either team is defeated. No character is permanently killed automatically.
+
+Existing SQL schema and deployed configurations are unchanged. XP and managed changes retain
+revision checks, ownership and campaign boundaries. There is no new SQL migration.
+Custom player ratings remain editable but do not alter structured skill bonuses.
+Test on an isolated database before production rollout; refresh browser after upgrading.
 
 ## v0.11.3 — Branding cleanup
 

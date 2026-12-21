@@ -1,4 +1,11 @@
 # Changelog
+## 0.12.0 — Character & Progression
+- Three-step character creation, five original archetypes, six attributes and eleven d20 skills. Voluntary structured progression for existing characters.
+- Levels, server-validated XP training, specialties, achievements, wounds and daily recovery.
+- Equipped owned weapons, armor and shields affect generated battle tokens; generated combat persists damage. Completed automatic encounters can be archived without a GM.
+- One-time planetary reward grants 25 XP to qualifying active contributors with progression enabled.
+- No new database migration; optional data in existing character JSON sheets and existing revision/transaction mechanisms.
+
 ## 0.11.3
 - Neutral terminology for archived symbol rolls in history, live sessions and shared table display; no change to stored records or d20 play.
 - Neutral campaign tier IDs in the client and API; legacy database identifiers remain isolated at the persistence boundary for existing subscriptions.
