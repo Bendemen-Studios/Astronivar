@@ -15,6 +15,7 @@ import {registerRpgRoutes} from './rpg-routes.js';
 import {registerAssetRoutes} from './asset-routes.js';
 import {AssetError} from './asset-rules.js';
 import {registerGalaxyRoutes} from './galaxy-routes.js';
+import {registerLiveRoutes} from './live-routes.js';
 import {GalaxyError} from './galaxy-rules.js';
 
 const app=express(), server=createServer(app);
@@ -124,6 +125,7 @@ async function notify(id:string,privateToGm=false,ownerId?:string|null){const so
 registerRpgRoutes(app,{requireUser,campaign,notify,fail:(status,message)=>{throw new HttpError(status,message);}});
 registerAssetRoutes(app,{requireUser,campaign,notify,fail:(status,message)=>{throw new HttpError(status,message);}});
 registerGalaxyRoutes(app,{requireUser,campaign,notify,fail:(status,message)=>{throw new HttpError(status,message);}});
+registerLiveRoutes(app,io,{requireUser,auth,campaign,notify,fail:(status,message)=>{throw new HttpError(status,message);}});
 app.use('/api',(_req,res)=>{res.status(404).json({error:'Not found'});});
 app.use(express.static(resolve('dist/client')));
 app.get('*',(_req,res)=>res.sendFile(resolve('dist/client/index.html')));

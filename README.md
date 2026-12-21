@@ -336,3 +336,59 @@ De campagnekas en personages gebruiken een credits-transactielogboek; de markt e
 Het log toont de laatste 50 toegestane items; de volledige geschiedenis
 blijft in de database. Geen automatische tijdlijnsimulatie, PWA/offline
 of volledige automatische backup in v0.4.
+
+## v0.4.1 – Catalogus en hybride speeltafel
+
+De ingebouwde catalogus bevat 36 ruimteschepen en 39 voertuigen uit de
+[SWAPI starships](https://swapi.info/api/starships) en
+[SWAPI vehicles](https://swapi.info/api/vehicles) momentopname van 21 december
+2026, plus 50 handmatig samengestelde itemsjablonen. Individuele Databank-links
+staan bij de vier rechtstreeks geverifieerde items. De overige items zijn
+algemene en Star Wars-georiënteerde sjablonen. Alleen identifiers, modelnamen
+en categorieën worden gebruikt, geen officiële RPG-statistieken, teksten of
+afbeeldingen. Dit is geen volledige canon- of Legends-catalogus. Nieuwe
+schepen en items kunnen ook handmatig worden aangemaakt; selecteren van
+een sjabloon geeft geen automatisch eigendom of officiële spelwaarden.
+
+### Tijdens het spelen
+
+1. Iedere speler logt in met een eigen account en kiest de campagne.
+2. De GM, assistent-GM of beheerder opent **Speeltafel**, voert een titel in
+   en start een online, fysieke of hybride sessie.
+3. Deelnemers kiezen aan tafel of op afstand. Microfoon/camera zijn opt-in.
+   Aan tafel staat ook het ontvangen geluid aanvankelijk uit; gebruik bij
+   voorkeur één laptop/tablet met microfoon, camera en geluid voor de groep.
+4. Via Dobbelstenen kunnen spelers digitale worpen doen of echte worpen
+   invoeren (inclusief narratieve symbolen). Openbare worpen verschijnen
+   bij alle leden; GM-worpen blijven buiten het openbare overzicht.
+5. Tijdens het gesprek kunnen deelnemers hun personage, inventaris en andere
+   modules openen zonder de media te beëindigen. De GM sluit de sessie voor
+   iedereen; de sessiegegevens blijven bestaan in de database.
+
+### WebRTC voor audio en video
+
+- Gebruik HTTPS (localhost is de ontwikkeluitzondering) en WebSocket-upgrades
+  op je bestaande reverse proxy. De applicatie gebruikt dezelfde origin.
+- De mediaverbinding is peer-to-peer, zonder ingebouwde opname. De server
+  verzorgt authenticatie en signaling via Socket.IO. Netwerkmetadata kan
+  zichtbaar zijn voor gesprekspartners. Enkel campagneleden zijn toegelaten.
+- Maximaal 8 aangesloten apparaten per gesprek, inclusief de GM en fysieke
+  deelnemers. De overige spelers kunnen de campagnefuncties gebruiken zonder
+  het gesprek te joinen. Voor veel camera's is een SFU een latere uitbreiding.
+- Configureer voor internetverbindingen een eigen STUN/TURN-server, bijvoorbeeld
+  coturn. Een directe peerverbinding werkt niet achter ieder NAT/firewall.
+  Zonder configuratie wordt alleen geprobeerd direct te verbinden. TURN heeft
+  een aparte publieke hostname, certificaat en poorten nodig en verbruikt
+  bandbreedte. Configureer coturn met `use-auth-secret` en een unieke
+  `static-auth-secret`, en gebruik hetzelfde geheim in de applicatie.
+  Gebruik `LIVE_STUN_URL`, `LIVE_TURN_URL` en `LIVE_TURN_SECRET` uit .env.example.
+  De app verstrekt tijdelijke TURN-inloggegevens (12 uur) aan aangesloten
+  campagneleden; plaats het gedeelde geheim nooit in de frontend.
+- Fysiek spelen met online bediening werkt ook via LAN zolang alle apparaten
+  de server bereiken. Volledig offline wijzigingen opslaan en later syncen
+  is nog niet geïmplementeerd.
+
+Migratie 005 voegt het sessielog toe zonder eerdere tabellen te wijzigen.
+Test eerst in een aparte MariaDB-database en met twee echte browsers op
+verschillende netwerken; voice/video is afhankelijk van de browser, permissies,
+HTTPS en TURN-configuratie. Er is geen externe videodienst nodig.

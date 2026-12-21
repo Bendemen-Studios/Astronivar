@@ -25,3 +25,12 @@
 Bij updates: backup database, stop server, update bronbestanden (behoud .env),
 voer npm ci --include=dev && npm run build uit en start opnieuw. Migraties
 worden automatisch uitgevoerd en geregistreerd. Verwijder de database nooit.
+
+## Hybride speeltafel (v0.4.1)
+De bestaande Node-poort volstaat voor signaling. Voor voice/video moet de
+browser via HTTPS verbinden en moeten WebSocket-upgrades worden doorgestuurd.
+Gebruik voor externe deelnemers een afzonderlijke coturn-installatie met
+publiek bereikbare relaypoorten en TLS. Vul LIVE_STUN_URL, LIVE_TURN_URL en
+LIVE_TURN_SECRET in .env in (zie README). TURN is niet onderdeel van de
+Pterodactyl Node-container. Voor bediening zonder media volstaat de bestaande
+webappverbinding, ook via LAN. Geen volledige offline synchronisatie.

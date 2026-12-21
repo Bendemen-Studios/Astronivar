@@ -1,0 +1,18 @@
+import {test} from 'node:test';
+import {strict as assert} from 'node:assert';
+import {catalog} from '../src/shared/catalog.js';
+import {itemSchema} from '../src/server/asset-rules.js';
+import {shipSchema} from '../src/server/galaxy-rules.js';
+import {defaultShipStats} from '../src/shared/model.js';
+test('catalog completeness within bundled snapshot and unique IDs',()=>{
+ assert.equal(catalog.filter(x=>x.kind==='ship').length,36);
+ assert.equal(catalog.filter(x=>x.kind==='vehicle').length,39);
+ assert.equal(catalog.filter(x=>x.kind==='item').length,50);
+ assert.equal(new Set(catalog.map(x=>x.id)).size,catalog.length);
+});
+test('all catalog entries fit existing asset validation',()=>{
+ for(const x of catalog){
+  if(x.kind==='item')assert.ok(itemSchema.safeParse({name:x.name,category:x.category,description:'',quantity:1,equipped:0,unitValue:0}).success,x.name);
+  else assert.ok(shipSchema.safeParse({name:x.name,shipClass:x.model||x.category,ownerCharacterId:null,locationId:null,status:'docked',stats:defaultShipStats(),notes:'',crew:[],upgrades:[]}).success,x.name);
+ }
+});

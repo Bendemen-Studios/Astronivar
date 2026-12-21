@@ -126,6 +126,31 @@ assert.equal((await req(path+'/members','PUT',{email:addr,role:'spectator'},a.co
 assert.equal((await req(path+'/characters','GET',undefined,player.cookie)).data.length,0);
 assert.equal((await req(path+'/rolls','POST',{formula:'d6'},player.cookie)).status,403);
 assert.equal((await req(path+'/rolls','GET',undefined,player.cookie)).data.items.some(x=>x.id===rolled.data.id),true);
+
+// Live session: campaign membership, GM start/end, signaling isolation.
+assert.equal((await req(path+'/members','PUT',{email:addr,role:'player'},a.cookie)).status,200);
+const livePath=path+'/live';
+assert.equal((await req(livePath,'GET',undefined,player.cookie)).data.session,null);
+assert.equal((await req(livePath,'POST',{title:'Test table',mode:'hybrid'},player.cookie)).status,403);
+const started=await req(livePath,'POST',{title:'Test table',mode:'hybrid'},a.cookie);
+assert.equal(started.status,201);
+assert.equal((await req(livePath,'POST',{title:'Duplicate',mode:'online'},a.cookie)).status,409);
+assert.equal((await req(livePath,'GET',undefined,player.cookie)).data.session.id,started.data.id);
+assert.equal((await req(livePath+'/'+started.data.id,'DELETE',undefined,player.cookie)).status,403);
+const {io}=await import('socket.io-client');
+const liveSocket=cookie=>io(origin+'/live',{extraHeaders:{Cookie:cookie,Origin:origin},autoConnect:false,reconnection:false});
+const gmSocket=liveSocket(a.cookie),playerSocket=liveSocket(player.cookie);
+const waitEvent=(socket,event)=>new Promise((resolve,reject)=>{const timeout=setTimeout(()=>reject(Error('Timeout: '+event)),10000);socket.once(event,value=>{clearTimeout(timeout);resolve(value);});});
+const connect=async socket=>{const wait=waitEvent(socket,'connect');socket.connect();await wait;};
+const join=socket=>socket.timeout(10000).emitWithAck('join',{campaignId:c.data.id,sessionId:started.data.id,mode:'remote'});
+try{
+ await connect(gmSocket);assert.deepEqual((await join(gmSocket)).peers,[]);
+ await connect(playerSocket);const arrival=waitEvent(gmSocket,'peer-joined');const joined=await join(playerSocket);assert.equal(joined.peers[0].id,gmSocket.id);assert.equal((await arrival).id,playerSocket.id);
+ const received=waitEvent(gmSocket,'signal');playerSocket.emit('signal',{to:gmSocket.id,description:{type:'offer',sdp:'test only'}});assert.equal((await received).from,playerSocket.id);
+ const ended=waitEvent(playerSocket,'room-ended');assert.equal((await req(livePath+'/'+started.data.id,'DELETE',undefined,a.cookie)).status,200);await ended;
+ assert.equal((await req(livePath,'GET',undefined,player.cookie)).data.session,null);
+}finally{gmSocket.disconnect();playerSocket.disconnect();}
+console.log('Live session smoke checks passed.');
 assert.equal((await req('/auth/logout','POST',undefined,player.cookie)).status,200);
 assert.equal((await req('/auth/me','GET',undefined,player.cookie)).status,401);
 console.log('Integration smoke passed');

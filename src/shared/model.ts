@@ -10,6 +10,7 @@ export const moduleRegistry = [
  ['characters','Personages','Characters','0.2'],['dice','Dobbelstenen','Dice roller','0.2'],
  ['inventory','Inventaris','Inventory','0.3'],['banking','Bankieren','Banking','0.3'],
  ['galaxy','Galaxykaart','Galaxy map','0.4'],['ships','Ruimteschepen','Ships','0.4'],
+ ['catalog','Catalogus','Catalog','0.4.1'],['live','Speeltafel','Play table','0.4.1'],
  ['missions','Missies','Missions','0.5'],['factions','Facties','Factions','0.5'],
  ['economy','Economie','Economy','0.6'],['trade','Handel','Trade','0.6'],
  ['businesses','Bedrijven','Businesses','0.7'],['staff','Personeel','Staff','0.7'],
@@ -22,7 +23,7 @@ export const moduleRegistry = [
  ['legacy','Nalatenschap','Legacy','3.0']
 ] as const;
 
-export const VERSION='0.4.0';
+export const VERSION='0.4.1';
 export type CharacterStatus='active'|'retired'|'deceased';
 export type Rating={name:string;value:number};
 export type Sheet={health:number;maxHealth:number;strain:number;maxStrain:number;attributes:Rating[];skills:Rating[];notes:string};
@@ -73,3 +74,7 @@ export type Ship=Omit<ShipDraft,'crew'> & {id:string;revision:number;ownerName:s
 export type ShipEvent={id:string;action:'created'|'updated'|'travel';actor:string;fromName:string|null;toName:string|null;routeName:string|null;hours:number|null;fuelCost:number|null;createdAt:string};
 export type ShipData={ships:Ship[];locations:GalaxyLocation[];routes:GalaxyRoute[];characters:{id:string;name:string;status:CharacterStatus}[]};
 export const defaultShipStats=():ShipStats=>({hull:10,maxHull:10,shield:0,maxShield:0,fuel:20,maxFuel:20,cargoCapacity:10,crewCapacity:4,hyperdrive:''});
+
+export type LiveMode='online'|'hybrid'|'table';
+export type LiveSession={id:string;title:string;mode:LiveMode;startedAt:string;startedBy:string};
+export type LivePeer={id:string;name:string;mode:'remote'|'table'};

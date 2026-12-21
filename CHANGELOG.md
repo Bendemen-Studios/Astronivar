@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.1
+- Referentiecatalogus: 36 ruimteschepen, 39 voertuigen en 50 itemsjablonen.
+- Zoekbare catalogus en sjabloonselectie in schepen en inventaris.
+- GM-beheerde online, fysieke en hybride speelsessies (migratie 005).
+- WebRTC voice/video met opt-in media, maximaal 8 apparaten en TURN-configuratie.
+- Openbare fysieke/digitale worpen en toegang tot modules tijdens gesprekken.
+
 ## 0.4.0
 - Interactieve schematische galaxykaart met locaties, regio’s en tweerichtingsroutes.
 - Optionele startkaart (12 locaties en 13 bewerkbare voorbeeldroutes).
