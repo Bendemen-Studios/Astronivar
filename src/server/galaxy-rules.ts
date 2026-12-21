@@ -28,17 +28,17 @@ export function travelOutcome(current:string|null,route:{originId:string;destina
 }
 // A user-editable schematic starter atlas, not exact or canonical coordinates.
 export const starterLocations:LocationDraft[]=[
- ['Coruscant',460,430],['Corellia',535,405],['Alderaan',425,355],['Naboo',570,620],['Tatooine',775,735],
- ['Nar Shaddaa',780,420],['Mandalore',650,280],['Kashyyyk',665,455],['Bespin',250,685],['Hoth',195,790],
- ['Dagobah',380,795],['Endor',145,550]
-].map(([name,x,y])=>({name:String(name),x:Number(x),y:Number(y),kind:name==='Endor'?'system':name==='Nar Shaddaa'?'moon':'planet',region:'',description:'',hidden:false,archived:false}) as LocationDraft);
+ ['Nexara',460,430],['Meridian Prime',535,405],['Ilyon',425,355],['Asteris',570,620],['Cinderreach',775,735],
+ ['Veyra Station',780,420],['Korran',650,280],['Veridia',665,455],['Nimbus Reach',250,685],['Cryova',195,790],
+ ['Mirehaven',380,795],['Outer Drift',145,550]
+].map(([name,x,y])=>({name:String(name),x:Number(x),y:Number(y),kind:name==='Outer Drift'?'system':name==='Veyra Station'?'station':'planet',region:'',description:'',hidden:false,archived:false}) as LocationDraft);
 // Optional example links, with original game-master-adjustable durations/costs.
 export const starterRoutes:{a:string;b:string;hours:number;fuelCost:number}[]=[
- {a:'Coruscant',b:'Corellia',hours:4,fuelCost:2},{a:'Coruscant',b:'Alderaan',hours:5,fuelCost:2},
- {a:'Corellia',b:'Naboo',hours:12,fuelCost:4},{a:'Corellia',b:'Kashyyyk',hours:8,fuelCost:3},
- {a:'Kashyyyk',b:'Nar Shaddaa',hours:10,fuelCost:3},{a:'Kashyyyk',b:'Mandalore',hours:7,fuelCost:2},
- {a:'Naboo',b:'Tatooine',hours:9,fuelCost:3},{a:'Naboo',b:'Dagobah',hours:11,fuelCost:3},
- {a:'Dagobah',b:'Hoth',hours:9,fuelCost:2},{a:'Hoth',b:'Bespin',hours:6,fuelCost:2},
- {a:'Bespin',b:'Endor',hours:8,fuelCost:3},{a:'Alderaan',b:'Endor',hours:18,fuelCost:5},
- {a:'Tatooine',b:'Nar Shaddaa',hours:16,fuelCost:5}
+ {a:'Nexara',b:'Meridian Prime',hours:4,fuelCost:2},{a:'Nexara',b:'Ilyon',hours:5,fuelCost:2},
+ {a:'Meridian Prime',b:'Asteris',hours:12,fuelCost:4},{a:'Meridian Prime',b:'Veridia',hours:8,fuelCost:3},
+ {a:'Veridia',b:'Veyra Station',hours:10,fuelCost:3},{a:'Veridia',b:'Korran',hours:7,fuelCost:2},
+ {a:'Asteris',b:'Cinderreach',hours:9,fuelCost:3},{a:'Asteris',b:'Mirehaven',hours:11,fuelCost:3},
+ {a:'Mirehaven',b:'Cryova',hours:9,fuelCost:2},{a:'Cryova',b:'Nimbus Reach',hours:6,fuelCost:2},
+ {a:'Nimbus Reach',b:'Outer Drift',hours:8,fuelCost:3},{a:'Ilyon',b:'Outer Drift',hours:18,fuelCost:5},
+ {a:'Cinderreach',b:'Veyra Station',hours:16,fuelCost:5}
 ];

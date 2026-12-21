@@ -32,3 +32,9 @@ export function recordNumeric(expression:string,values:readonly number[]):DiceRe
  if(index!==values.length)throw new DiceError('Too many physical die results');
  return result;
 }
+
+// Ability checks use exactly one positive d20 plus an optional flat modifier.
+export function d20Check(result:DiceResult,dc:number){
+ if(!Number.isInteger(dc)||dc<1||dc>40||result.groups.length!==1||result.groups[0].sides!==20||result.groups[0].sign!==1||result.groups[0].values.length!==1)throw new DiceError('A difficulty check requires one d20 plus a modifier');
+ return {difficulty:dc,passed:result.total>=dc};
+}

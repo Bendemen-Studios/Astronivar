@@ -1,3 +1,6 @@
+import {universe} from '../shared/universe.js';
+import {newStory} from '../shared/story.js';
+import {registerMultiplayer,startGlobalMissions} from './multiplayer.js';
 import {registerAiGm} from './ai-gm.js';
 import {registerLegacyQuests} from './legacy-quests.js';
 import {registerCampaignPlans,registerMollieWebhook} from './campaign-plans.js';
@@ -115,7 +118,7 @@ app.get('/api/campaigns',route(async(req,res)=>{const u=await requireUser(req);c
 async function event(id:string,u:User,message:string,priv=false){await query('INSERT INTO campaign_events(id,campaign_id,actor_id,message,private_to_gm) VALUES (?,?,?,?,?)',[randomUUID(),id,u.id,message,priv]);}
 app.post('/api/campaigns',route(async(req,res)=>{
  const u=await requireUser(req),b=campaignSchema.parse(req.body),id=randomUUID(),conn=await pool.getConnection();
- try{await conn.beginTransaction();await conn.query('INSERT INTO campaigns(id,name,description,era,galaxy_date,location,chapter,treasury,created_by) VALUES (?,?,?,?,?,?,?,?,?)',[id,b.name,b.description,b.era,b.galaxyDate,b.location,b.chapter,b.treasury,u.id]);await conn.query('INSERT INTO campaign_members VALUES (?,?,?)',[id,u.id,'gm']);await conn.query('INSERT INTO campaign_settings(campaign_id) VALUES(?)',[id]);if(b.treasury>0)await conn.query("INSERT INTO credit_transactions(campaign_id,request_id,actor_id,kind,to_ref,to_name,amount,to_balance,note) VALUES (?,?,?,'opening','treasury','Campaign treasury',?,?,'Opening balance')",[id,id,u.id,b.treasury,b.treasury]);await conn.query('INSERT INTO campaign_events(id,campaign_id,actor_id,message) VALUES (?,?,?,?)',[randomUUID(),id,u.id,'Campaign created']);await conn.commit();}catch(e){await conn.rollback();throw e;}finally{conn.release();}
+ try{await conn.beginTransaction();await conn.query('INSERT INTO campaigns(id,name,description,era,galaxy_date,location,chapter,treasury,created_by) VALUES (?,?,?,?,?,?,?,?,?)',[id,b.name,b.description,b.era,b.galaxyDate,b.location,b.chapter,b.treasury,u.id]);await conn.query('INSERT INTO campaign_members VALUES (?,?,?)',[id,u.id,'gm']);await conn.query('INSERT INTO campaign_settings(campaign_id) VALUES(?)',[id]);for(const faction of universe.factions)await conn.query("INSERT INTO story_entries(id,campaign_id,kind,visible,data) VALUES(?,?,'factions',TRUE,?)",[randomUUID(),id,JSON.stringify({...newStory(),...faction,visible:true,status:'active'})]);if(b.treasury>0)await conn.query("INSERT INTO credit_transactions(campaign_id,request_id,actor_id,kind,to_ref,to_name,amount,to_balance,note) VALUES (?,?,?,'opening','treasury','Campaign treasury',?,?,'Opening balance')",[id,id,u.id,b.treasury,b.treasury]);await conn.query('INSERT INTO campaign_events(id,campaign_id,actor_id,message) VALUES (?,?,?,?)',[randomUUID(),id,u.id,'Campaign created']);await conn.commit();}catch(e){await conn.rollback();throw e;}finally{conn.release();}
  res.status(201).json(await campaign(u,id));
 }));
 app.get('/api/campaigns/:id',route(async(req,res)=>{
@@ -155,6 +158,7 @@ io.use(async(socket,next)=>{try{const u=await auth(socket.handshake.headers.cook
 io.on('connection',socket=>{socket.on('watch',async(id:unknown)=>{try{if(typeof id!=='string')return;const u=await auth(socket.handshake.headers.cookie);if(!u)return socket.disconnect();await campaign(u,id);for(const r of socket.rooms)if(r!==socket.id)await socket.leave(r);await socket.join('campaign:'+id);}catch{socket.emit('access-lost');}});});
 async function notify(id:string,privateToGm=false,ownerId?:string|null){const sockets=await io.in('campaign:'+id).fetchSockets();for(const s of sockets){try{const u=await auth(s.handshake.headers.cookie);if(!u)throw Error();const c=await campaign(u,id);if(!privateToGm||canManage(c.role)||u.id===ownerId)s.emit('campaign-changed',id);}catch{s.emit('access-lost');await s.leave('campaign:'+id);}}}
 registerCampaignPlans(app,{requireUser,campaign,notify});
+registerMultiplayer(app,{requireUser,campaign,notify});
 registerLegacyQuests(app,{requireUser,campaign,notify});
 registerAiGm(app,{requireUser,campaign,notify});
 registerRpgRoutes(app,{requireUser,campaign,notify,fail:(status,message)=>{throw new HttpError(status,message);}});
@@ -186,6 +190,7 @@ app.use((err:any,_req:Request,res:Response,_next:NextFunction)=>{
 });
 await migrate();
 startCycles();
+startGlobalMissions();
 await query('DELETE FROM sessions WHERE expires_at<=UTC_TIMESTAMP()');
 const cleanup=setInterval(()=>void query('DELETE FROM sessions WHERE expires_at<=UTC_TIMESTAMP()').catch(console.error),3600000);cleanup.unref();
 server.listen(port,'0.0.0.0',()=>console.log('Living Galaxy listening on '+port));

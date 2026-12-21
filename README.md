@@ -1,16 +1,42 @@
-# Living Galaxy — Campaign Command v0.9.0
+# Living Galaxy — Campaign Command v0.10.0
 
 Een zelfstandige Nederlandse/Engelse webapp voor een permanente tabletop
 space-opera-campagne, ontworpen voor zelfhosting. Compatibel met elke eigen
-campagnetijdlijn; officiële spelregels blijven extern. Onafhankelijk fanproject,
-niet verbonden aan een uitgever. Geen gekopieerde regelboekteksten of artwork.
+campagnetijdlijn; officiële spelregels blijven extern. Een oorspronkelijk sciencefiction-universum met eigen facties, locaties en catalogus.
+
+## v0.10.0 — Living Galaxy: Shared Frontier
+
+- Original universe: The Network Age (342 AC), Veyra Station, six starter
+  factions, an original atlas and 44 equipment/vehicle/ship templates.
+- The United Space Network (USN) is the dominant corporate antagonist.
+  Galax Rebellion resists its relay monopoly; the Meridian Compact, Aster
+  Research Collective, Drift Consortium and Hearthward Union are independent
+  factions. New campaigns receive these editable faction entries.
+- D20 is the default check; numeric damage dice and physical rolls are supported.
+- Global Missions automatically rotate every Sunday at 10:00 Europe/Amsterdam,
+  including daylight saving time. Each week has three objectives; the current
+  mission is created on startup and checked every 15 seconds. Manual campaigns
+  require GM confirmation; automatic campaigns need contributions from up to
+  two active players. 100 points per objective and a 100-point full mission
+  bonus; weekly and all-time scores are independent of subscription price.
+- Multiplayer is opt-in. The organizer shares an alias and continuity label;
+  participating campaigns expose their story era, date, location and scores.
+  Alliances require acceptance by both organizers. Meet & Play suggests
+  compatible campaigns; shared scenes require the exact matching continuity,
+  era, date and agreed location (case/whitespace insensitive), plus optional
+  real-world scheduled time. Players use their own characters and server d20.
+- Shared scenes are text-based; the local tabletop remains the main game.
+  No automatic transfer of credits, assets or consequences across campaigns.
+  Prior campaign records remain intact; review any custom legacy names manually.
+- Subscription display names changed, existing internal billing identifiers
+  and prices are preserved to avoid invalidating active subscriptions.
 
 ## v0.9.0 – Tabletop multiplayer, campaign subscriptions & legacy
 
 New accounts can register and create a free tabletop campaign. The creator
 is the GM and can generate/rotate an invite code from Subscription. Joining
 is free; any existing playing member can sponsor one monthly campaign plan.
-Manual has a human GM; Automatic is available on Hyperspace and above and
+Manual has a human GM; Automatic is available on Voyager and above and
 uses Ollama narration, collaborative quests and voting. Built-in dilemmas
 remain available if Ollama is offline. The GM can enter player mode only in
 Automatic with a free player seat. The GM seat stays reserved.
@@ -19,9 +45,9 @@ Automatic with a free player seat. The GM seat stays reserved.
 |---|---:|---:|---:|---|
 | Free | 1 | 2 | 0.00 | No |
 | Adventure | 1 | 4 | 3.50 | No |
-| Hyperspace | 1 | 8 | 7.50 | Optional |
-| Star Cruiser | 1 | 12 | 12.50 | Optional |
-| Death Star | 1 | 18 | 20.00 | Optional |
+| Voyager | 1 | 8 | 7.50 | Optional |
+| Navigator | 1 | 12 | 12.50 | Optional |
+| Constellation | 1 | 18 | 20.00 | Optional |
 
 Existing campaigns start in Manual/Free. No membership or character is
 deleted; extra non-admin seats become read-only spectators until a slot is
@@ -149,7 +175,7 @@ De optionele compose-file kan een lokale database starten:
 1. Log in als administrator.
 2. Maak een campagne met zelfgekozen naam, tijdperk en galactische datum.
    Het formulier bevat bewerkbare startvoorstellen voor een alternatieve
-   Star Wars-tijdlijn in 19 BBY.
+   Living Galaxy-tijdlijn in 342 AC.
 3. Maak spelersaccounts via Accounts en voeg ze via Deelnemers toe aan
    een campagne. Geef minimaal één account de rol GM indien je het
    campagnebeheer wilt delegeren.
@@ -197,7 +223,7 @@ kunnen hun eigen actieve blad, notities en waarden aanpassen. Gepensioneerde
 of overleden personages worden bewaard en zijn alleen door een GM te wijzigen.
 Een revisienummer voorkomt dat gelijktijdige bewerkingen elkaar overschrijven.
 De standaardwaarden 10 gezondheid, 10 maximale belasting en 0 XP zijn
-voorstellen, geen officiële Star Wars-spelregels.
+voorstellen, bewerkbare Living Galaxy-startwaarden.
 
 Gebruik Dobbelstenen en vul bijv. `2d6+1d8-2` in. Ondersteund:
 d2, d4, d6, d8, d10, d12, d20, d100; maximaal 50 dobbelstenen per worp
@@ -208,52 +234,14 @@ Een nieuwe live-worp ververst de eerste pagina; eerdere worpen blijven
 bewaard en kunnen opnieuw geladen worden. Rollen en campagnetoegang
 worden op elke API-aanroep gecontroleerd.
 
-### Star Wars RPG-dobbelstenen (v0.2.1)
+### D20 and physical dice
 
-De dobbelsteenpagina opent standaard in Star Wars RPG-modus. Stel de pool
-handmatig samen met de zeven kleuren (Boost, Ability, Proficiency, Setback,
-Difficulty, Challenge en Force), tot gezamenlijk 50 dobbelstenen.
-Schakel naar **Gewone dobbelstenen** voor reguliere numerieke formules.
-
-De server bepaalt alle individuele uitkomsten. De interface toont netto
-Success/Failure en Advantage/Threat; Triumph en Despair tellen ook mee
-voor de slagingsuitkomst, maar hun bijzondere gevolgen blijven afzonderlijk
-zichtbaar. Light Side en Dark Side worden los geteld. Een Force-only worp
-heeft geen geslaagd/mislukt-status. De GM bepaalt de gevolgen in het verhaal.
-Beide worptypen worden opgeslagen in dezelfde bestaande JSON-kolom met
-een type-aanduiding; oude numerieke worpen blijven leesbaar. Er is geen
-nieuwe migratie of extra afhankelijkheid nodig voor v0.2.1.
-
-Referenties voor de functionele waarschijnlijkheidsverdeling en afhandeling:
-- [Fantasy Flight Games – Under a Black Sun (quickstart)](https://images-cdn.fantasyflightgames.com/ffg_content/StarWarsRPG/edge-of-the-empire/adventures/Under%20a%20Black%20Sun%20LoRes.pdf#page=5)
-- [Dobbelsteenreferentie (v12, 2012)](https://rockwallgamingclub.weebly.com/uploads/8/5/1/1/8511896/sw-eote-reference-sheets.pdf#page=3)
-- [Force-dobbelsteenkansen](https://dice.cenix.dk/starwars)
-- [Moeilijkheidsdobbelsteen – uitslagen](https://rpg.stackexchange.com/questions/163405/no-setback-die-to-reduce)
-
-De implementatie gebruikt eigen CSS-vormen en tekstlabels, zonder officiële
-symboolafbeeldingen of overgenomen regelboektekst. De applicatie is een
-campagne-assistent: automatische toepassing van talenten, gevechten,
-Destiny Point-economie, Force-krachten en XP-kosten is nog niet aanwezig.
-
-
-### Fysieke worpen invoeren (v0.2.2)
-
-Kies in Dobbelstenen eerst Star Wars RPG of Gewone dobbelstenen, daarna
-**Fysiek gegooid**. Tel bij Star Wars alle symbolen vóór annulering en
-voer ze in (Triumph en Despair uitsluitend bij hun eigen teller).
-Bij een Force-only worp vink je Alleen Force-dobbelstenen aan.
-Een volledig lege worp kan na bevestiging ook worden opgeslagen.
-De server berekent netto resultaten op basis van de invoer; er wordt
-geen extra digitale worp uitgevoerd. Voor gewone dobbelstenen vul je
-een formule en alle daadwerkelijk gegooide ogen in formulevolgorde in.
-Bijvoorbeeld `2d6+1d8-2` met `3,5,2` levert 8 op.
-
-Handmatig ingevoerde worpen worden herkenbaar gelabeld in de historie;
-ze worden niet als willekeurig gegenereerde serverworpen gepresenteerd.
-Fysieke Star Wars-worpen bewaren de ingevoerde symbooltotalen, niet de
-afzonderlijke dobbelsteenvlakken. Beide invoermethoden behouden de
-bestaande zichtbaarheid, personagekoppeling en campagnegrenzen.
-Geen nieuwe databasemigratie vereist voor v0.2.2.
+Living Galaxy uses 1d20 + a chosen skill modifier against a difficulty class
+(DC 10 easy, 15 standard, 20 hard). The GM or AI GM interprets the outcome.
+Other numeric dice remain available for damage and other effects. Physical
+rolls are entered in formula order and marked manual; the server does not
+fabricate results. Old symbol rolls remain readable as historical records,
+but cannot be created anymore.
 
 ### Inventaris en bankieren (v0.3.0)
 
@@ -300,10 +288,10 @@ verbindingen met een zelfgekozen reistijd in uren en brandstofkosten.
 De GM kan routes uitschakelen of geheim houden. Spelers zien alleen de
 publieke actieve verbindingen en niet-gearchiveerde locaties.
 
-Gebruik **Startkaart** om 12 bekende locatienamen en 13 optionele
+Gebruik **Startkaart** om 12 originele locatienamen en 13 optionele
 voorbeeldverbindingen toe te voegen. De posities, routekeuzes, reisuren en
 brandstofwaarden zijn originele schematische voorbeelden, geen officiële
-Star Wars-atlas, afstanden of canonieke reisregels. Bestaande locaties en
+astronomische afstanden of vaste reisregels. Bestaande locaties en
 routes worden niet overschreven; verborgen/archief-locaties worden niet
 verbonden door de voorbeeldroutes. Alle gegevens zijn bewerkbaar.
 
@@ -431,16 +419,9 @@ of volledige automatische backup in v0.4.
 
 ## v0.4.1 – Catalogus en hybride speeltafel
 
-De ingebouwde catalogus bevat 36 ruimteschepen en 39 voertuigen uit de
-[SWAPI starships](https://swapi.info/api/starships) en
-[SWAPI vehicles](https://swapi.info/api/vehicles) momentopname van 21 december
-2026, plus 50 handmatig samengestelde itemsjablonen. Individuele Databank-links
-staan bij de vier rechtstreeks geverifieerde items. De overige items zijn
-algemene en Star Wars-georiënteerde sjablonen. Alleen identifiers, modelnamen
-en categorieën worden gebruikt, geen officiële RPG-statistieken, teksten of
-afbeeldingen. Dit is geen volledige canon- of Legends-catalogus. Nieuwe
-schepen en items kunnen ook handmatig worden aangemaakt; selecteren van
-een sjabloon geeft geen automatisch eigendom of officiële spelwaarden.
+De ingebouwde catalogus bevat 12 originele ruimteschepen, 8 voertuigen en
+24 items. Selecteren van een sjabloon geeft geen automatisch eigendom of
+spelwaarden. Eigen sjablonen kunnen worden geïmporteerd.
 
 ### Tijdens het spelen
 
@@ -550,11 +531,7 @@ niet automatisch getranscribeerd of gegenereerd.
 
 ### Catalogusimport
 
-137 ingebouwde referenties: 45 schepen, 39 voertuigen en 53 items.
-De 12 extra referenties zijn namen/modelidentifiers uit de officiële
-Star Wars Databank met hun afzonderlijke bronlinks. Het is geen volledige
-canon- of Legends-database. Geen officiële regelboekstatistieken, teksten
-of artwork. De GM kan daarnaast per campagne tot 5.000 eigen sjablonen
+44 originele ingebouwde referenties. De GM kan daarnaast per campagne tot 5.000 eigen sjablonen
 opslaan; maximaal 100 per import. JSON en komma-gescheiden CSV worden
 ondersteund, inclusief CSV-aanhalingstekens. Een batch wordt gevalideerd
 en transactioneel geïmporteerd; dubbele kind/naam/model-combinaties worden

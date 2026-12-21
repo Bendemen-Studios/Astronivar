@@ -20,7 +20,7 @@ async function activeBattle(campaignId:string):Promise<Encounter|null>{const row
 function rollRow(r:any):RollRecord{
  const result=json<(NumericResult|NarrativeResult)&{source?:RollSource}>(r.result);
  const base={source:result.source==='manual'?'manual' as const:'digital' as const,id:String(r.id),actor:r.actor,characterName:r.character_name,formula:r.formula,note:r.note,visibility:'public' as const,createdAt:r.created_at};
- return result.kind==='narrative'?{...result,...base}:{...base,kind:'numeric',groups:result.groups,modifier:result.modifier,total:Number(r.total)};
+ return result.kind==='narrative'?{...result,...base}:{...base,kind:'numeric',groups:result.groups,modifier:result.modifier,total:Number(r.total),...(result.difficulty===undefined?{}:{difficulty:result.difficulty,passed:result.passed})};
 }
 export function registerStoryRoutes(app:Express,ctx:Context){
  const path='/api/campaigns/:id';

@@ -127,7 +127,7 @@ export function registerCampaignPlans(app:Express,ctx:Ctx){
   await transaction(c.id,async db=>{
    if(!await owner(db,c.id,u))throw new AssetError(403,'Campaign owner required');
    const p=await planState(db,c.id);
-   if(mode==='automatic'&&(!TIERS[p.tier].ai||!fits(p.tier,p.members,mode)))throw new AssetError(403,'Automatic mode requires Hyperspace or higher and available seats');
+   if(mode==='automatic'&&(!TIERS[p.tier].ai||!fits(p.tier,p.members,mode)))throw new AssetError(403,'Automatic mode requires Voyager or higher and available seats');
    if(mode==='manual'&&p.gms!==1)throw new AssetError(409,'Manual mode requires exactly one GM');
    await db.query('INSERT INTO campaign_settings(campaign_id,mode) VALUES(?,?) ON DUPLICATE KEY UPDATE mode=VALUES(mode)',[c.id,mode]);
    if(mode==='manual'){

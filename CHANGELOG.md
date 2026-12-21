@@ -1,4 +1,9 @@
 # Changelog
+## 0.10.0
+- Original Living Galaxy universe, faction starters, atlas, catalog and tier names.
+- D20 default; new symbol-based rolls disabled, historical records retained.
+- Automatic weekly Global Missions, weekly and lifetime rankings, opt-in alliances and timeline-aware Meet & Play scenes. Migration 012.
+
 ## 0.9.0
 - Free account registration, campaign invite codes, five campaign subscription tiers, seat limits and manual/automatic gameplay.
 - Mollie checkout and recurring payment webhooks, sandbox configuration, cancellation.
@@ -64,12 +69,12 @@
 - Migratie 003 registreert bestaande kas-saldi en voegt vier tabellen toe.
 
 ## 0.2.2
-- Fysieke Star Wars-worpen registreren met symbooltellers, Force-only en lege resultaten.
+- Historische fysieke symboolworpen registreren met symbooltellers, Force-only en lege resultaten.
 - Fysieke standaarddobbelstenen invoeren met validatie per oog en formule.
 - Onderscheid digitaal/handmatig in de geschiedenis; geen migratie nodig.
 
 ## 0.2.1
-- Zeven narratieve Star Wars RPG-dobbeltypen met aparte pool en standaarddobbelstenen als tweede modus.
+- Historische narratieve dobbeltypen met aparte pool en standaarddobbelstenen als tweede modus.
 - Automatische netto-uitkomst en afzonderlijke Triumph, Despair, Light en Dark Side.
 - Individuele dobbelresultaten en gedeelde/private historie, compatibel met oude numerieke worpen.
 - Geen databasemigratie vereist.
