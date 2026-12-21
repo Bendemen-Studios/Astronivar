@@ -16,7 +16,7 @@ CREATE TABLE IF NOT EXISTS encounters (
  revision INT UNSIGNED NOT NULL DEFAULT 1,
  started_at TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
  ended_at TIMESTAMP(3) NULL DEFAULT NULL,
- active_campaign CHAR(36) GENERATED ALWAYS AS (IF(ended_at IS NULL,campaign_id,NULL)) PERSISTENT,
+ active_campaign CHAR(36) GENERATED ALWAYS AS (IF(ended_at IS NULL,RTRIM(campaign_id),NULL)) PERSISTENT,
  UNIQUE KEY one_active_encounter (active_campaign),
  INDEX (campaign_id,started_at),
  FOREIGN KEY (campaign_id) REFERENCES campaigns(id) ON DELETE CASCADE

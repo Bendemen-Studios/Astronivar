@@ -1,3 +1,4 @@
+import {aiDiagnostics} from './diagnostics.js';
 import {registerAutonomy} from './autonomy.js';
 import {registerBusinessRoutes} from './business-routes.js';
 import {registerNoteRoutes} from './note-routes.js';
@@ -12,7 +13,7 @@ import {resolve} from 'node:path';
 import {Server} from 'socket.io';
 import {z,ZodError} from 'zod';
 import {pool,migrate} from './db.js';
-import {getToken,hashPassword,newToken,tokenHash,verifyPassword} from './security.js';
+import {getToken,hashPassword,newToken,tokenHash,verifyPassword,passwordMinimum} from './security.js';
 import {VERSION,type User,type Campaign,type Role,canManage,canManageMembers} from '../shared/model.js';
 
 import {registerRpgRoutes} from './rpg-routes.js';
@@ -57,13 +58,21 @@ async function campaign(u:User,id:string){
 function ensure(condition:boolean){if(!condition)throw new HttpError(403,'Insufficient permissions');}
 const short=(max:number)=>z.string().trim().min(1).max(max);
 const credentials=z.object({email:z.string().email().max(254).transform(x=>x.toLowerCase()),password:z.string().min(1).max(128)});
-const accountSchema=credentials.extend({name:short(100),password:z.string().min(12).max(128)});
+const passwordMinLength=passwordMinimum();
+const accountSchema=credentials.extend({name:short(100),password:z.string().min(passwordMinLength).max(128)});
 const campaignSchema=z.object({name:short(120),description:z.string().trim().max(4000),era:short(100),galaxyDate:short(70),location:short(120),chapter:short(120),treasury:z.number().int().min(0).max(999999999999)});
 const roleSchema=z.enum(['gm','assistant_gm','player','spectator']);
 const cookieOptions={httpOnly:true,secure,sameSite:'strict' as const,path:'/',maxAge:sessionMs};
 const loginLimiter=rateLimit({windowMs:15*60*1000,limit:30,standardHeaders:true,legacyHeaders:false,handler:(_req,res)=>{res.status(429).json({error:'Too many login attempts'});}});
 const fakeHash=await hashPassword(newToken());
+app.get('/api/config',(_req,res)=>{res.json({passwordMinLength});});
 app.get('/api/health',route(async(_req,res)=>{await query('SELECT 1');res.json({ok:true,version:VERSION});}));
+app.get('/api/admin/diagnostics',route(async(req,res)=>{
+ await requireAdmin(req);
+ let database=false;try{await query('SELECT 1');database=true;}catch{}
+ const ai=await aiDiagnostics();
+ res.json({version:VERSION,database,ai,stun:!!process.env.LIVE_STUN_URL,turn:!!(process.env.LIVE_TURN_URL&&process.env.LIVE_TURN_SECRET),secure});
+}));
 app.post('/api/auth/login',loginLimiter,route(async(req,res)=>{
  const input=credentials.parse(req.body);
  const rows=await query('SELECT * FROM users WHERE email=?',[input.email]);
@@ -76,7 +85,7 @@ app.post('/api/auth/login',loginLimiter,route(async(req,res)=>{
 app.get('/api/auth/me',route(async(req,res)=>{res.json(await requireUser(req));}));
 app.post('/api/auth/logout',route(async(req,res)=>{const token=getToken(req.headers.cookie);if(token)await query('DELETE FROM sessions WHERE token_hash=?',[tokenHash(token)]);res.clearCookie('lg_session',{httpOnly:true,secure,sameSite:'strict',path:'/'}).json({ok:true});}));
 app.post('/api/auth/password',route(async(req,res)=>{
- const u=await requireUser(req),body=z.object({current:z.string().min(1).max(128),password:z.string().min(12).max(128)}).parse(req.body);
+ const u=await requireUser(req),body=z.object({current:z.string().min(1).max(128),password:z.string().min(passwordMinLength).max(128)}).parse(req.body);
  const rows=await query('SELECT password_hash FROM users WHERE id=?',[u.id]);
  if(!await verifyPassword(body.current,rows[0].password_hash))throw new HttpError(400,'Incorrect current password');
  const conn=await pool.getConnection();try{await conn.beginTransaction();await conn.query('UPDATE users SET password_hash=? WHERE id=?',[await hashPassword(body.password),u.id]);await conn.query('DELETE FROM sessions WHERE user_id=?',[u.id]);await conn.commit();}catch(e){await conn.rollback();throw e;}finally{conn.release();}

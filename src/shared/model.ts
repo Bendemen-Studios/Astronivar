@@ -16,15 +16,14 @@ export const moduleRegistry = [
  ['economy','Economie','Economy','0.6'],['trade','Handel','Trade','0.6'],
  ['businesses','Bedrijven','Businesses','0.7'],['staff','Personeel','Staff','0.7'],
  ['autonomy','Autonomous Galaxy','Autonomous Galaxy','0.8'],
- ['rules','Huisregels','House rules','0.9'],['backups','Back-ups','Backups','0.9'],
+ ['legacy','Nalatenschap en families','Legacy & families','0.9'],['online','Online RPG','Online RPG','0.10'],['visual','Visuele wereld','Visual world','0.11'],['rules','Huisregels','House rules','1.0'],['backups','Back-up dashboard','Backup dashboard','1.0'],
  ['stations','Ruimtestations','Stations','2.0'],['property','Vastgoed','Property','2.0'],
  ['colonies','Kolonies','Colonies','2.0'],['fleets','Vloten','Fleets','2.0'],
  ['politics','Politiek','Politics','2.1'],['warfare','Oorlogen','Warfare','2.2'],
- ['research','Onderzoek','Research','2.2'],['crafting','Productie','Crafting','2.2'],
- ['legacy','Nalatenschap','Legacy','3.0']
+ ['research','Onderzoek','Research','2.2'],['crafting','Productie','Crafting','2.2']
 ] as const;
 
-export const VERSION='0.8.0';
+export const VERSION='0.8.1';
 export type CharacterStatus='active'|'retired'|'deceased';
 export type Rating={name:string;value:number};
 export type Sheet={health:number;maxHealth:number;strain:number;maxStrain:number;attributes:Rating[];skills:Rating[];notes:string};

@@ -1,6 +1,6 @@
 {
   "name": "living-galaxy",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "private": true,
   "type": "module",
   "engines": {
@@ -12,7 +12,8 @@
     "build": "tsc -p tsconfig.server.json && tsc -p tsconfig.client.json && vite build",
     "start": "node dist/server/server/index.js",
     "test": "node --import tsx --test tests/*.test.ts",
-    "migrate": "node dist/server/server/migrate-cli.js"
+    "migrate": "node dist/server/server/migrate-cli.js",
+    "backup": "node deploy/backup.mjs"
   },
   "dependencies": {
     "dotenv": "^16.4.7",

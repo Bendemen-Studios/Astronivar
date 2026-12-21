@@ -6,7 +6,7 @@ CREATE TABLE IF NOT EXISTS live_sessions (
  started_by CHAR(36) NOT NULL,
  started_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
  ended_at TIMESTAMP NULL DEFAULT NULL,
- active_campaign CHAR(36) GENERATED ALWAYS AS (IF(ended_at IS NULL,campaign_id,NULL)) PERSISTENT,
+ active_campaign CHAR(36) GENERATED ALWAYS AS (IF(ended_at IS NULL,RTRIM(campaign_id),NULL)) PERSISTENT,
  UNIQUE KEY one_active_session (active_campaign),
  INDEX (campaign_id,started_at),
  FOREIGN KEY (campaign_id) REFERENCES campaigns(id) ON DELETE CASCADE,

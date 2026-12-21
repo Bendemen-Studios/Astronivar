@@ -1,4 +1,10 @@
 # Changelog
+## 0.8.1
+- English by default; Dutch toggle retained; new autonomous dilemmas and mission labels in English.
+- MariaDB compatibility for migrations 005 and 006; configurable password minimum and clearer bootstrap errors.
+- Admin diagnostics for database, Ollama/models, STUN/TURN and secure cookies; browser media and ICE tests.
+- VPS maintenance scripts and scheduled SQL backup instructions.
+
 ## 0.8.0
 - Autonomous Galaxy met achtergrondrondes, stemmingen, optionele Ollama-scenario’s, nieuws, missies, markt- en factiegevolgen en gelogde spelermodus. Migratie 010.
 

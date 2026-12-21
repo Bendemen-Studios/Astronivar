@@ -1,9 +1,47 @@
-# Living Galaxy — Campaign Command v0.8.0
+# Living Galaxy — Campaign Command v0.8.1
 
 Een zelfstandige Nederlandse/Engelse webapp voor een permanente tabletop
 space-opera-campagne, ontworpen voor zelfhosting. Compatibel met elke eigen
 campagnetijdlijn; officiële spelregels blijven extern. Onafhankelijk fanproject,
 niet verbonden aan een uitgever. Geen gekopieerde regelboekteksten of artwork.
+
+## v0.8.1 – International & Stability
+
+English is the default interface language from this version, including new
+autonomous scenarios and news. Use the NL/EN button to change the interface
+language; the preference is saved locally in the browser. The old language
+preference is reset once because earlier versions saved Dutch automatically.
+Existing campaigns, history and active dilemmas remain unchanged.
+
+- MariaDB compatibility: migrations 005 and 006 use RTRIM for the indexed
+  generated column. Already applied migrations are not reapplied.
+- PASSWORD_MIN_LENGTH defaults to 12 and accepts 6–128. This setting applies
+  to initial admin, account creation and password changes. A long unique
+  password remains recommended, especially for public hosting.
+- Administrator: My account → Server diagnostics checks database connectivity,
+  Ollama reachability and installed model names, and STUN/TURN configuration.
+- Play table → Audio, video & connection test checks media permission and ICE
+  candidate gathering. These tests are not a full call or audio transcription
+  test; test with two real devices too.
+
+### Standalone VPS maintenance
+
+Requires Node.js 22, MariaDB and PM2 already installed, with the repository
+cloned and database and HTTPS proxy configured. Run `bash deploy/install-vps.sh`
+after setting .env. To create a database backup, install the MariaDB client
+and run `npm run backup`; it writes a private SQL file into backups/ (or
+BACKUP_DIR). Never store .env with a public backup. Test restore separately.
+Schedule daily backups using the service user's crontab, e.g.:
+
+```cron
+0 3 * * * cd /var/www/living-galaxy && /usr/bin/node deploy/backup.mjs
+```
+
+Set backup retention separately and monitor disk usage; copy encrypted backups
+off the VPS. For future clean Git working trees, `bash deploy/update-vps.sh`
+stops PM2, makes a backup, fast-forwards main, builds and restarts. On failure,
+inspect the error before restarting. This script refuses tracked local changes
+and assumes the PM2 name living-galaxy (override PM2_NAME).
 
 ## In deze versie
 
@@ -42,7 +80,7 @@ Open http://localhost:3000 (of de ingestelde origin). De server bindt
 0.0.0.0 en serveert de React-build en API op dezelfde poort. Gebruik bij
 publieke hosting altijd HTTPS en COOKIE_SECURE=true. APP_ORIGIN moet
 exact overeenkomen met het browseradres (inclusief poort indien nodig).
-ADMIN_PASSWORD minimaal 12 tekens, kies een uniek sterk wachtwoord.
+ADMIN_PASSWORD minimaal 12 tekens standaard; kies een uniek sterk wachtwoord. Optioneel PASSWORD_MIN_LENGTH=6 (niet aanbevolen voor openbare servers).
 Accounts worden niet publiek geregistreerd. De beheerder maakt accounts
 aan en deelt tijdelijke wachtwoorden via een veilig kanaal. Gebruikers kunnen
 het wachtwoord wijzigen; hierbij vervallen alle bestaande sessies.
@@ -653,7 +691,7 @@ Salarissen, persoonlijke bezittingen en permanente dood zijn niet geautomatiseer
 Optionele verhalen gebruiken de Ollama-configuratie van v0.7. Stel desgewenst
 OLLAMA_STORY_MODEL in. De app stuurt de laatste twee gepubliceerde verslagen
 (de eerste 2500 tekens per verslag), drie eerdere uitslagen, waarden en openbare
-locatie-/factienamen naar de ingestelde server. De scenario's zijn Nederlands.
+locatie-/factienamen naar de ingestelde server. Nieuwe scenario's zijn vanaf v0.8.1 Engels.
 Bij uitval of ongeldige uitvoer blijven de ingebouwde dilemma's beschikbaar.
 Een reeds uitgebrachte stem vergrendelt de keuzes. De spelregels voeren
 uitsluitend de drie vastgelegde effecten uit. Deze AI-aanvragen staan los
