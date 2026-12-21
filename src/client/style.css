@@ -28,3 +28,13 @@
 @media(max-width:680px){.ship-deck{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;padding:9px}.ship-room{min-height:85px;font-size:.8rem}}
 
 .community-hero{margin-bottom:18px}.community-choice{display:flex;align-items:center;gap:12px;padding:13px;border:1px solid var(--border);border-radius:8px;cursor:pointer}.community-choice input{width:auto;flex-shrink:0}.community-choice span{display:flex;flex-direction:column;gap:5px}.community-choice small{color:var(--muted)}.community-choice:has(input:checked){border-color:var(--gold);background:#222a35}
+
+.legal-layout{max-width:920px;margin:0 auto;padding:32px 20px;min-height:80vh}
+.legal-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:24px}
+.legal-document{line-height:1.75;overflow-wrap:anywhere}
+.legal-document h2{margin-top:24px;font-size:1.15rem}
+.legal-document dt{font-weight:600}.legal-document dd{margin:0 0 12px}
+.legal-footer{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px 18px;padding:14px 20px;border-top:1px solid #29334b;font-size:.8rem;background:#111827}
+.legal-footer a,.legal-document a,.cookie-banner a{color:#8fcaff;text-decoration:underline}
+.cookie-banner{position:fixed;z-index:10000;bottom:20px;right:20px;width:min(460px,calc(100vw - 40px));padding:20px;background:#151e30;border:1px solid #51617b;border-radius:12px;box-shadow:0 8px 32px #0008;color:#f0f4fc}
+.cookie-banner h2{font-size:1.1rem;margin:0 0 8px}.cookie-banner p{font-size:.9rem;line-height:1.5}.cookie-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}.cookie-actions button{flex:1}

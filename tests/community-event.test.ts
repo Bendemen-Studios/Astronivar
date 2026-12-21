@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {eventSchedule,eventDay,fallbackEvent,fallbackScene,rollEvent,settleChapter,canAct,sceneSchema} from '../src/server/community-event-rules.js';
+import {eventSchedule,eventDay,registrationOpen,featuredWindow,fallbackEvent,fallbackScene,rollEvent,settleChapter,canAct,sceneSchema} from '../src/server/community-event-rules.js';
 import {generateOpening,generateScene,generateOutcome} from '../src/server/community-event-ai.js';
 import type {EventChapter} from '../src/shared/community-event.js';
 const at=(s:string)=>Date.parse(s);
@@ -37,4 +37,12 @@ test('valid local AI opening, scene and outcome; invalid output safely falls bac
 test('migration only references users and community tables, no private campaign foreign keys or destructive DDL',async()=>{
  const {readFile}=await import('node:fs/promises');const sql=await readFile(new URL('../migrations/018_community_events.sql',import.meta.url),'utf8');
  assert.match(sql,/PRIMARY KEY \(event_key,chapter_no,user_id\)/);assert.doesNotMatch(sql,/REFERENCES (campaigns|characters|ships)|\b(DROP TABLE|TRUNCATE|ALTER TABLE)\b/i);
+});
+
+test('registration opens fourteen Amsterdam calendar days before start and closes exactly at start',()=>{
+ const now=at('2026-12-22T10:00:00Z'),schedule=eventSchedule(now),w=featuredWindow(schedule,now);
+ assert.equal(w.key,'2027-01');assert.equal(w.registrationOpensAt,at('2026-12-20T09:00:00Z'));
+ assert.ok(!registrationOpen(w,w.registrationOpensAt-1));assert.ok(registrationOpen(w,w.registrationOpensAt));assert.ok(registrationOpen(w,w.startsAt-1));assert.ok(!registrationOpen(w,w.startsAt));
+ const april=eventSchedule(at('2027-04-01T10:00:00Z')).window;
+ assert.equal(april.registrationOpensAt,at('2027-03-21T09:00:00Z'));assert.equal(april.startsAt,at('2027-04-04T08:00:00Z'));
 });

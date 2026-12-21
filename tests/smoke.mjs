@@ -288,12 +288,12 @@ assert.equal((await req(autoPath,'POST',{action:'start',hours:1,ai:true},a.cooki
 assert.equal((await req(path+'/player-mode','PUT',{enabled:true},a.cookie)).status,403);
 const invite=await req(path+'/plan/invite','POST',undefined,a.cookie);assert.equal(invite.status,200);
 const addr2='smoke-join-'+Date.now()+'@example.com';
-assert.equal((await req('/auth/register','POST',{name:'Free join',email:addr2,password:pw})).status,201);
+assert.equal((await req('/auth/register','POST',{name:'Free join',email:addr2,password:pw,termsAccepted:true})).status,201);
 const player2=await req('/auth/login','POST',{email:addr2,password:pw});
 assert.equal((await req('/campaigns/join','POST',{code:invite.data.code},player2.cookie)).status,200);
 assert.equal((await req(path+'/plan','GET',undefined,a.cookie)).data.players,2);
 const addr3='smoke-full-'+Date.now()+'@example.com';
-assert.equal((await req('/auth/register','POST',{name:'Full join',email:addr3,password:pw})).status,201);
+assert.equal((await req('/auth/register','POST',{name:'Full join',email:addr3,password:pw,termsAccepted:true})).status,201);
 const player3=await req('/auth/login','POST',{email:addr3,password:pw});
 assert.equal((await req('/campaigns/join','POST',{code:invite.data.code},player3.cookie)).status,409);
 const legacy=await req(path+'/legacy','GET',undefined,player.cookie);assert.equal(legacy.status,200);

@@ -6,11 +6,14 @@ const fmt=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Amsterdam',year:'num
 function localParts(ms:number){return Object.fromEntries(fmt.formatToParts(ms).filter(x=>x.type!=='literal').map(x=>[x.type,Number(x.value)]));}
 function localTen(date:number){const desired=date+10*3600000;let guess=desired;for(let i=0;i<3;i++){const p=localParts(guess);guess+=desired-Date.UTC(p.year,p.month-1,p.day,p.hour,p.minute,p.second);}return guess;}
 function firstSunday(year:number,month:number){const first=Date.UTC(year,month,1);return first+((7-new Date(first).getUTCDay())%7)*DAY;}
-function windowFor(year:number,month:number):EventWindow{const day=firstSunday(year,month);return {key:new Date(day).toISOString().slice(0,7),startsAt:localTen(day),endsAt:localTen(day+7*DAY)};}
+function windowFor(year:number,month:number):EventWindow{const day=firstSunday(year,month);return {key:new Date(day).toISOString().slice(0,7),startsAt:localTen(day),endsAt:localTen(day+7*DAY),registrationOpensAt:localTen(day-14*DAY)};}
 export function eventSchedule(now=Date.now()){
  const p=localParts(now),window=windowFor(p.year,p.month-1);
  return {window,next:now<window.startsAt?window:windowFor(p.year,p.month)};
 }
+export function registrationStart(startsAt:number){const p=localParts(startsAt);return localTen(Date.UTC(p.year,p.month-1,p.day)-14*DAY);}
+export function registrationOpen(w:EventWindow,now:number){return now>=w.registrationOpensAt&&now<w.startsAt;}
+export function featuredWindow(schedule:ReturnType<typeof eventSchedule>,now:number){return eventDay(schedule.window,now)?schedule.window:schedule.next;}
 export function eventDay(window:EventWindow,now:number){
  if(now<window.startsAt||now>=window.endsAt)return null;
  const p=localParts(window.startsAt),first=Date.UTC(p.year,p.month-1,p.day);

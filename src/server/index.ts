@@ -1,3 +1,5 @@
+import {termsVersion} from '../shared/legal.js';
+import {legalConfig} from './legal-config.js';
 import {registerBusinessAutomation,startBusinessAutomation} from './business-automation.js';
 import {registerWorldRoutes} from './world-routes.js';
 import {universe} from '../shared/universe.js';
@@ -47,7 +49,8 @@ const sessionMs=7*24*60*60*1000;
 const io=new Server(server,{allowRequest:(req,done)=>done(null,!req.headers.origin||req.headers.origin===origin)});
 app.disable('x-powered-by');
 app.set('trust proxy',Number(process.env.TRUST_PROXY||0));
-app.use(helmet({strictTransportSecurity:secure?undefined:false,contentSecurityPolicy:{directives:{upgradeInsecureRequests:secure?[]:null,connectSrc:["'self'",origin]}}}));
+const publicLegal=legalConfig();
+app.use(helmet({strictTransportSecurity:secure?undefined:false,contentSecurityPolicy:{directives:{upgradeInsecureRequests:secure?[]:null,connectSrc:["'self'",origin,...(publicLegal.ga4?['https://*.google-analytics.com','https://*.analytics.google.com','https://*.googletagmanager.com']:[])],scriptSrc:["'self'",...(publicLegal.ga4?['https://www.googletagmanager.com']:[])],imgSrc:["'self'",'data:',...(publicLegal.ga4?['https://*.google-analytics.com','https://*.googletagmanager.com']:[])]}}}));
 app.use(express.json({limit:'128kb'}));
 registerMollieWebhook(app);
 app.use('/api',(req,res,next)=>{
@@ -87,7 +90,7 @@ const roleSchema=z.enum(['gm','assistant_gm','player','spectator']);
 const cookieOptions={httpOnly:true,secure,sameSite:'strict' as const,path:'/',maxAge:sessionMs};
 const loginLimiter=rateLimit({windowMs:15*60*1000,limit:30,standardHeaders:true,legacyHeaders:false,handler:(_req,res)=>{res.status(429).json({error:'Too many login attempts'});}});
 const fakeHash=await hashPassword(newToken());
-app.get('/api/config',(_req,res)=>{res.json({passwordMinLength});});
+app.get('/api/config',(_req,res)=>{res.json({passwordMinLength,legal:publicLegal});});
 app.get('/api/health',route(async(_req,res)=>{await query('SELECT 1');res.json({ok:true,version:VERSION});}));
 app.get('/api/admin/diagnostics',route(async(req,res)=>{
  await requireAdmin(req);
@@ -115,7 +118,8 @@ app.post('/api/auth/password',route(async(req,res)=>{
 }));
 app.get('/api/users',route(async(req,res)=>{await requireAdmin(req);res.json((await query('SELECT id,email,name,is_admin FROM users ORDER BY name')).map(userFromRow));}));
 app.post('/api/auth/register',loginLimiter,route(async(req,res)=>{
- const b=accountSchema.parse(req.body),id=randomUUID();await query('INSERT INTO users (id,email,name,password_hash) VALUES (?,?,?,?)',[id,b.email,b.name,await hashPassword(b.password)]);
+ const b=accountSchema.extend({termsAccepted:z.literal(true)}).parse(req.body),id=randomUUID(),db=await pool.getConnection();
+ try{await db.beginTransaction();await db.query('INSERT INTO users (id,email,name,password_hash) VALUES (?,?,?,?)',[id,b.email,b.name,await hashPassword(b.password)]);await db.query('INSERT INTO user_terms_acceptance(user_id,terms_version) VALUES(?,?)',[id,termsVersion]);await db.commit();}catch(e){await db.rollback();throw e;}finally{db.release();}
  res.status(201).json({ok:true});
 }));
 app.post('/api/users',route(async(req,res)=>{await requireAdmin(req);const b=accountSchema.parse(req.body);const id=randomUUID();await query('INSERT INTO users (id,email,name,password_hash) VALUES (?,?,?,?)',[id,b.email,b.name,await hashPassword(b.password)]);res.status(201).json({id,email:b.email,name:b.name,isAdmin:false});}));

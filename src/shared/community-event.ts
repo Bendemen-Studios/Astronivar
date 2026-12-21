@@ -1,6 +1,6 @@
 export const eventRoles=['Pathfinder','Engineer','Diplomat','Vanguard'] as const;
 export type EventRole=typeof eventRoles[number];
-export type EventWindow={key:string;startsAt:number;endsAt:number};
+export type EventWindow={key:string;startsAt:number;endsAt:number;registrationOpensAt:number};
 export type EventChoice={text:string;role:EventRole;difficulty:number};
 export type EventScene={title:string;story:string;choices:[EventChoice,EventChoice,EventChoice]};
 export type EventChapter=EventScene&{day:number;closesAt:number;source:'ollama'|'rules'};
@@ -9,4 +9,8 @@ export type EventState={title:string;premise:string;source:'ollama'|'rules';chap
 export type EventAvatar={name:string;role:EventRole};
 export type EventAction={name:string;role:EventRole;choice:number;die:number;bonus:number;passed:boolean;note:string};
 export type EventArchive=EventWindow&{title:string;finale:string|null};
-export type CommunityEventView={window:EventWindow;next:EventWindow;event:(EventWindow&{state:EventState;open:boolean;participants:number;avatar:EventAvatar|null;myAction:EventAction|null;counts:number[];actions:EventAction[]})|null;archives:EventArchive[];configured:boolean};
+export const legacyRelationships=['same_character','family','associate'] as const;
+export type LegacyRelationship=typeof legacyRelationships[number];
+export type EventLegacyOption={id:string;name:string;campaignName:string};
+export type EventLegacyLink=EventLegacyOption&{relationship:LegacyRelationship};
+export type CommunityEventView={window:EventWindow;next:EventWindow;featured:EventWindow;event:(EventWindow&{state:EventState;open:boolean;registrationOpen:boolean;legacy:EventLegacyLink|null;participants:number;avatar:EventAvatar|null;myAction:EventAction|null;counts:number[];actions:EventAction[]})|null;archives:EventArchive[];configured:boolean};

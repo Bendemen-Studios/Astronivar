@@ -1,4 +1,10 @@
 # Changelog
+## 0.14.2 — Event enrollment, Legacy & privacy
+- Mandatory advance registration, free cancellation before monthly event start.
+- Private optional Legacy associations, with server-side ownership and membership authorization.
+- Five bilingual public legal pages and opt-in GA4 with persistent cookie preferences.
+- Additive MariaDB migration 019.
+
 ## 0.14.1 — Monthly Meet & Play
 - Replace direct campaign meetups with a free, independent public seven-day event each first Sunday at 10:00 Amsterdam time.
 - Ollama creates and advances daily d20 group-choice chapters; validated local fallback, event avatars, finale and read-only archives.

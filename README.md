@@ -1,8 +1,16 @@
-# Astronivar — Campaign Command v0.14.1
+# Astronivar — Campaign Command v0.14.2
 
 Een zelfstandige Nederlandse/Engelse webapp voor een permanente tabletop
 space-opera-campagne, ontworpen voor zelfhosting. Compatibel met elke eigen
 campagnetijdlijn; officiële spelregels blijven extern. Een oorspronkelijk sciencefiction-universum met eigen facties, locaties en catalogus.
+
+## v0.14.2 — Event enrollment, Legacy & privacy
+- Registration opens 14 calendar days before each monthly event, at 10:00 Amsterdam time, and closes at the event start. Players can cancel before the start.
+- Optional private Legacy links reference the player's own campaign character as the same character, a family member or associate. No campaign stats, timeline, assets or XP change.
+- Public bilingual legal pages at /terms, /privacy, /disclaimer, /imprint and /cookies; footer and cookie preferences throughout the app.
+- Bendemen’s supplied business address and Virtyx hosting are configured by default. Set `LEGAL_PHONE` in .env and override `LEGAL_ADDRESS` or `LEGAL_HOSTING_PROVIDER` if details change. Confirm retention, processors and contractual information, including applicable withdrawal process and confirmation requirements, before public launch. New self-service registrations record acceptance of the Terms version; existing accounts can continue signing in.
+- Consent-gated GA4 defaults to `G-WH2JZC224Y`. Override with `GA4_MEASUREMENT_ID` in .env or set it to an empty value to disable analytics. Disable Enhanced Measurement, Google Signals, advertising features and cross-domain tracking in the Google Analytics property; verify the data stream and consent in a real browser. No analytics is loaded before opt-in. The app deliberately measures only sanitized public paths.
+- Migration 019 is additive; existing event registrations, campaigns and billing are retained.
 
 ## v0.14.1 — Monthly Meet & Play
 

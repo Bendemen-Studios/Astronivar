@@ -4,12 +4,12 @@ import {z} from 'zod';
 import {pool} from './db.js';
 import {AssetError} from './asset-rules.js';
 import {getNoteProvider} from './note-ai.js';
-import {eventRoles,type EventWindow,type EventState,type EventAction,type CommunityEventView} from '../shared/community-event.js';
-import {eventSchedule,eventDay,fallbackEvent,fallbackScene,rollEvent,settleChapter,canAct} from './community-event-rules.js';
+import {eventRoles,legacyRelationships,type EventWindow,type EventState,type EventAction,type CommunityEventView} from '../shared/community-event.js';
+import {eventSchedule,eventDay,fallbackEvent,fallbackScene,rollEvent,settleChapter,canAct,registrationStart,registrationOpen,featuredWindow} from './community-event-rules.js';
 import {generateOpening,generateScene,generateOutcome} from './community-event-ai.js';
 import type {User} from '../shared/model.js';
 const parse=<T>(v:any):T=>typeof v==='string'?JSON.parse(v):v;
-const windowOf=(r:any):EventWindow=>({key:r.event_key,startsAt:Number(r.starts_ms),endsAt:Number(r.ends_ms)});
+const windowOf=(r:any):EventWindow=>({key:r.event_key,startsAt:Number(r.starts_ms),endsAt:Number(r.ends_ms),registrationOpensAt:registrationStart(Number(r.starts_ms))});
 const need=(ok:unknown,message:string,status=409)=>{if(!ok)throw new AssetError(status,message);};
 const keySchema=z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
 const route=(fn:(req:Request,res:Response)=>Promise<void>)=>(req:Request,res:Response,next:NextFunction)=>void fn(req,res).catch(next);
@@ -46,13 +46,13 @@ export async function communityTick(now=Date.now()){
   db=await pool.getConnection();const [lock]=await db.query("SELECT GET_LOCK(CONCAT(DATABASE(), ':community_events'),0) AS acquired");locked=Number(lock.acquired)===1;if(!locked)return;
   const expired=await db.query('SELECT * FROM community_events WHERE finished=FALSE AND ends_ms<=? ORDER BY ends_ms LIMIT 5',[now]);
   for(const row of expired)await advance(db,row,now);
-  const {window}=eventSchedule(now),day=eventDay(window,now);if(!day)return;
+  const window=featuredWindow(eventSchedule(now),now),day=eventDay(window,now);if(!day&&!registrationOpen(window,now))return;
   const [existing]=await db.query('SELECT * FROM community_events WHERE event_key=?',[window.key]);
   if(existing){await advance(db,existing,now);return;}
   const state=fallbackEvent(window.key),opening=await generateOpening(window.key);
   if(opening){state.title=opening.title;state.premise=opening.premise;state.source='ollama';}
-  const scene=await generateScene(state,day.day);
-  state.chapter={...(scene??fallbackScene(state,day.day)),...day,source:scene?'ollama':'rules'};
+  if(day){const scene=await generateScene(state,day.day);
+  state.chapter={...(scene??fallbackScene(state,day.day)),...day,source:scene?'ollama':'rules'};}
   await db.query('INSERT IGNORE INTO community_events(event_key,starts_ms,ends_ms,payload) VALUES(?,?,?,?)',[window.key,window.startsAt,window.endsAt,JSON.stringify(state)]);
  }catch(e){console.error('Community event scheduler failed',e);}
  finally{try{if(db&&locked)await db.query("SELECT RELEASE_LOCK(CONCAT(DATABASE(), ':community_events'))");}catch(e){console.error('Community event lock release failed',e);db?.destroy();db=undefined;}finally{db?.release();running=false;}}
@@ -64,15 +64,15 @@ async function eventTransaction<T>(key:string,work:(db:PoolConnection,row:any)=>
 export function registerCommunityEvents(app:Express,ctx:{requireUser:(req:Request)=>Promise<User>}){
  const path='/api/community-event';
  app.get(path+'/public',route(async(_req,res)=>{
-  const schedule=eventSchedule();const [row]=await pool.query('SELECT event_key,payload FROM community_events WHERE event_key=?',[schedule.window.key]);
-  res.json({...schedule,title:row?parse<EventState>(row.payload).title:null});
+  const now=Date.now(),schedule=eventSchedule(now),featured=featuredWindow(schedule,now);const [row]=await pool.query('SELECT event_key,payload FROM community_events WHERE event_key=?',[featured.key]);
+  res.json({...schedule,featured,title:row?parse<EventState>(row.payload).title:null});
  }));
  app.get(path,route(async(req,res)=>{
-  const u=await ctx.requireUser(req),now=Date.now(),schedule=eventSchedule(now),key=req.query.key===undefined?schedule.window.key:keySchema.parse(req.query.key);
+  const u=await ctx.requireUser(req),now=Date.now(),schedule=eventSchedule(now),featured=featuredWindow(schedule,now),key=req.query.key===undefined?featured.key:keySchema.parse(req.query.key);
   const [row]=await pool.query('SELECT * FROM community_events WHERE event_key=?',[key]);
   const archived=await pool.query('SELECT * FROM community_events WHERE finished=TRUE ORDER BY starts_ms DESC LIMIT 12');
   const archives=archived.map((r:any)=>{const s=parse<EventState>(r.payload);return {...windowOf(r),title:s.title,finale:s.finale};});
-  const result:CommunityEventView={...schedule,event:null,archives,configured:!!getNoteProvider()};
+  const result:CommunityEventView={...schedule,featured,event:null,archives,configured:!!getNoteProvider()};
   if(row){
    const state=parse<EventState>(row.payload),window=windowOf(row),[p]=await pool.query('SELECT avatar_name AS name,avatar_role AS role FROM community_event_players WHERE event_key=? AND user_id=?',[key,u.id]);
    const [participants]=await pool.query('SELECT COUNT(*) AS n FROM community_event_players WHERE event_key=?',[key]);
@@ -80,7 +80,8 @@ export function registerCommunityEvents(app:Express,ctx:{requireUser:(req:Reques
    const rows=await pool.query('SELECT p.avatar_name AS name,p.avatar_role AS role,a.choice_no AS choice,a.die,a.bonus,a.passed,a.note FROM community_event_actions a JOIN community_event_players p ON p.event_key=a.event_key AND p.user_id=a.user_id WHERE a.event_key=? AND a.chapter_no=? ORDER BY a.created_ms DESC LIMIT 30',[key,day]);
    const [mine]=await pool.query('SELECT p.avatar_name AS name,p.avatar_role AS role,a.choice_no AS choice,a.die,a.bonus,a.passed,a.note FROM community_event_actions a JOIN community_event_players p ON p.event_key=a.event_key AND p.user_id=a.user_id WHERE a.event_key=? AND a.chapter_no=? AND a.user_id=?',[key,day,u.id]);
    const map=(r:any):EventAction=>({name:r.name,role:r.role,choice:Number(r.choice),die:Number(r.die),bonus:Number(r.bonus),passed:!!r.passed,note:r.note});
-   result.event={...window,state,open:!row.finished&&canAct(window,state.chapter,day,now),participants:Number(participants.n),avatar:p??null,myAction:mine?map(mine):null,counts:(await counts(pool,key,day)).votes,actions:rows.map(map)};
+   const [legacy]=await pool.query("SELECT ch.id,ch.name,c.name AS campaignName,l.relationship FROM community_event_legacy l JOIN characters ch ON ch.id=l.character_id JOIN campaigns c ON c.id=ch.campaign_id JOIN campaign_members m ON m.campaign_id=c.id AND m.user_id=l.user_id WHERE l.event_key=? AND l.user_id=? AND ch.owner_id=l.user_id AND m.role<>'spectator'",[key,u.id]);
+   result.event={...window,state,legacy:legacy??null,registrationOpen:!row.finished&&registrationOpen(window,now),open:!row.finished&&canAct(window,state.chapter,day,now),participants:Number(participants.n),avatar:p??null,myAction:mine?map(mine):null,counts:(await counts(pool,key,day)).votes,actions:rows.map(map)};
   }
   res.json(result);
  }));
@@ -88,10 +89,30 @@ export function registerCommunityEvents(app:Express,ctx:{requireUser:(req:Reques
   const u=await ctx.requireUser(req),b=z.object({key:keySchema,name:z.string().trim().min(2).max(80),role:z.enum(eventRoles)}).strict().parse(req.body);
   await eventTransaction(b.key,async(db,row)=>{
    const window=windowOf(row),state=parse<EventState>(row.payload),now=Date.now();
-   need(!row.finished&&canAct(window,state.chapter,state.chapter?.day??0,now),'Registration is closed');
+   need(!row.finished&&registrationOpen(window,now),'Registration is closed');
    const [existing]=await db.query('SELECT user_id FROM community_event_players WHERE event_key=? AND user_id=?',[b.key,u.id]);need(!existing,'You already joined this event');
    await db.query('INSERT INTO community_event_players(event_key,user_id,avatar_name,avatar_role,joined_ms) VALUES(?,?,?,?,?)',[b.key,u.id,b.name,b.role,now]);
   });res.status(201).json({ok:true});
+ }));
+ app.get(path+'/legacy-options',route(async(req,res)=>{
+  const u=await ctx.requireUser(req);
+  res.json(await pool.query("SELECT ch.id,ch.name,c.name AS campaignName FROM characters ch JOIN campaigns c ON c.id=ch.campaign_id JOIN campaign_members m ON m.campaign_id=c.id AND m.user_id=? WHERE ch.owner_id=? AND m.role<>'spectator' ORDER BY c.name,ch.name",[u.id,u.id]));
+ }));
+ app.post(path+'/cancel-registration',route(async(req,res)=>{
+  const u=await ctx.requireUser(req),b=z.object({key:keySchema}).strict().parse(req.body);
+  await eventTransaction(b.key,async(db,row)=>{
+   need(!row.finished&&registrationOpen(windowOf(row),Date.now()),'Registration is closed');
+   await db.query('DELETE FROM community_event_players WHERE event_key=? AND user_id=?',[b.key,u.id]);
+  });res.json({ok:true});
+ }));
+ app.put(path+'/legacy',route(async(req,res)=>{
+  const u=await ctx.requireUser(req),b=z.object({key:keySchema,characterId:z.string().uuid().nullable(),relationship:z.enum(legacyRelationships)}).strict().parse(req.body);
+  await eventTransaction(b.key,async(db,row)=>{
+   const [p]=await db.query('SELECT user_id FROM community_event_players WHERE event_key=? AND user_id=?',[b.key,u.id]);need(p,'Register for the event first',403);
+   if(!b.characterId){await db.query('DELETE FROM community_event_legacy WHERE event_key=? AND user_id=?',[b.key,u.id]);return;}
+   const [ch]=await db.query("SELECT ch.id FROM characters ch JOIN campaign_members m ON m.campaign_id=ch.campaign_id AND m.user_id=? WHERE ch.id=? AND ch.owner_id=? AND m.role<>'spectator' FOR UPDATE",[u.id,b.characterId,u.id]);need(ch,'Character not available',403);
+   await db.query('INSERT INTO community_event_legacy(event_key,user_id,character_id,relationship) VALUES(?,?,?,?) ON DUPLICATE KEY UPDATE character_id=VALUES(character_id),relationship=VALUES(relationship)',[b.key,u.id,b.characterId,b.relationship]);
+  });res.json({ok:true});
  }));
  app.post(path+'/action',route(async(req,res)=>{
   const u=await ctx.requireUser(req),b=z.object({key:keySchema,day:z.number().int().min(1).max(7),choice:z.number().int().min(0).max(2),note:z.string().trim().max(300).default('')}).strict().parse(req.body);
