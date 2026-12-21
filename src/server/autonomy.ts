@@ -1,3 +1,4 @@
+import {planState} from './plan-db.js';
 import {randomInt,randomUUID} from 'node:crypto';
 import type {Express,Request,Response,NextFunction} from 'express';
 import {z} from 'zod';
@@ -60,10 +61,11 @@ export function registerAutonomy(app:Express,ctx:Ctx){
  async function enrich(id:string,s:Cycle){
  if(!s.ai||!configured())return;
  try{
+ if(!(await planState(pool,id)).automatic)return;
  const history=await pool.query('SELECT entry_json FROM galaxy_chronicle WHERE campaign_id=? ORDER BY cycle_no DESC LIMIT 3',[id]);
  const reports=await pool.query('SELECT LEFT(r.summary,2500) AS summary FROM session_reports r JOIN live_sessions l ON l.id=r.session_id WHERE l.campaign_id=? AND r.published ORDER BY l.started_at DESC LIMIT 2',[id]);
  const scene=await narrate({day:s.day,market:s.marketName,faction:s.factionName,trust:s.trust,prosperity:s.prosperity,history:history.map((r:any)=>parse(r.entry_json)),reports:reports.map((r:any)=>r.summary)});
- await transaction(id,async db=>{const current=await read(db,id);if(current?.day===s.day&&current.ai&&current.due&&current.due>Date.now()&&!Object.keys(current.votes).length){Object.assign(current,scene,{source:'ollama'});await save(db,id,current);}});
+ await transaction(id,async db=>{const current=await read(db,id);if((await planState(db,id)).automatic&&current?.day===s.day&&current.ai&&current.due&&current.due>Date.now()&&!Object.keys(current.votes).length){Object.assign(current,scene,{source:'ollama'});await save(db,id,current);}});
  await ctx.notify(id);
  }catch{console.warn('Autonomous Galaxy: using local scenario rules');}
  }
@@ -71,7 +73,7 @@ export function registerAutonomy(app:Express,ctx:Ctx){
  const {u,c}=await guard(req),before=z.coerce.number().int().positive().default(2147483647).parse(req.query.before);
  const rows=await pool.query('SELECT payload FROM galaxy_cycles WHERE campaign_id=?',[c.id]);
  const history=await pool.query('SELECT entry_json FROM galaxy_chronicle WHERE campaign_id=? AND cycle_no<? ORDER BY cycle_no DESC LIMIT 25',[c.id,before]);
- res.json({state:rows.length?publicView(parse(rows[0].payload),u.id):null,history:history.map((r:any)=>parse(r.entry_json)),configured:configured()});
+ const plan=await planState(pool,c.id);res.json({enabled:plan.automatic,state:rows.length?publicView(parse(rows[0].payload),u.id):null,history:history.map((r:any)=>parse(r.entry_json)),configured:configured()&&plan.automatic});
  }));
  const schema=z.discriminatedUnion('action',[
  z.object({action:z.literal('start'),hours:z.number().int().min(1).max(168),ai:z.boolean()}).strict(),
@@ -82,14 +84,15 @@ export function registerAutonomy(app:Express,ctx:Ctx){
  const {u,c}=await guard(req),b=schema.parse(req.body);
  if(b.action==='vote'?!canPlay(c.role):!canManage(c.role))throw new AssetError(403,'Insufficient permissions');
  const fresh=await transaction(c.id,async db=>{
+ if(!(await planState(db,c.id)).automatic)throw new AssetError(403,'Automatic mode requires an active AI-enabled campaign plan');
  let s=await read(db,c.id);
  if(b.action==='start'){
  if(s)throw new AssetError(409,'Already started');
- s=await nextCycle(db,c.id,1,b.hours,b.ai);await save(db,c.id,s);return s;
+ s=await nextCycle(db,c.id,1,b.hours,true);await save(db,c.id,s);return s;
  }
  if(!s||s.day!==b.day)throw new AssetError(409,'Round changed');
- if(b.action==='settings'){s.hours=b.hours;s.ai=b.ai;}
- else if(b.action==='resume'){if(s.due!==null)throw new AssetError(409,'Already active');s.due=Date.now()+s.remaining;}
+ if(b.action==='settings'){s.hours=b.hours;s.ai=true;}
+ else if(b.action==='resume'){if(s.due!==null)throw new AssetError(409,'Already active');s.due=Date.now()+s.remaining;s.ai=true;}
  else{
  if(!s.due||s.due<=Date.now())throw new AssetError(409,'Voting closed');
  if(b.action==='pause'){s.remaining=s.due-Date.now();s.due=null;}
@@ -104,7 +107,7 @@ export function registerAutonomy(app:Express,ctx:Ctx){
  if(busy)return;busy=true;
  try{const rows=await pool.query('SELECT campaign_id FROM galaxy_cycles WHERE due_ms<=? ORDER BY due_ms LIMIT 50',[Date.now()]);
  for(const {campaign_id:id} of rows)try{
- const next=await transaction(id,async db=>{const s=await read(db,id);return s?.due&&s.due<=Date.now()?settle(db,id,s):null;});
+ const next=await transaction(id,async db=>{const s=await read(db,id);if(!s?.due||s.due>Date.now())return null;if(!(await planState(db,id)).automatic){s.remaining=Math.max(0,s.due-Date.now());s.due=null;await save(db,id,s);return null;}return settle(db,id,s);});
  if(next){await ctx.notify(id);void enrich(id,next);}
  }catch{console.error('Galaxy cycle failed',id);}
  }catch{console.error('Galaxy scheduler unavailable');}finally{busy=false;}

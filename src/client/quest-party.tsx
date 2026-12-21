@@ -1,0 +1,15 @@
+import {useEffect,useState} from 'react';
+import {canPlay,type Campaign,type Character} from '../shared/model';
+import type {StoryEntry} from '../shared/story';
+import type {Api,Lang} from './story';
+type Party={party:{userId:string;userName:string;characterName:string}[];contributions:{id:string;userName:string;objectiveText:string;description:string}[]};
+export function QuestParty({campaign,quest,lang,api,refreshKey,report,userId,reload}:{campaign:Campaign;quest:StoryEntry;lang:Lang;api:Api;refreshKey:number;report:(e:unknown)=>void;userId:string;reload:()=>Promise<unknown>}){
+ const t=(nl:string,en:string)=>lang==='nl'?nl:en,base='/campaigns/'+campaign.id,path=base+'/quests/'+quest.id;
+ const [data,setData]=useState<Party|null>(null),[chars,setChars]=useState<Character[]>([]),[busy,setBusy]=useState(false),[open,setOpen]=useState(false);
+ async function load(){setData(await api<Party>(path+'/party'));if(canPlay(campaign.role))setChars((await api<Character[]>(base+'/characters')).filter(c=>c.ownerId===userId&&c.status==='active'));}
+ useEffect(()=>{if(open)void load().catch(report);},[path,refreshKey,open]);
+ async function run(fn:()=>Promise<unknown>){setBusy(true);try{await fn();await load();await reload();}catch(e){report(e);}finally{setBusy(false);}}
+ const joined=data?.party.some(p=>p.userId===userId);
+ return <details onToggle={e=>setOpen(e.currentTarget.open)}><summary>{t('Gezamenlijke quest','Party quest')} {data?'· '+data.party.length:''}</summary>{data&&<><div>{data.party.map(p=><p key={p.userId}>{p.characterName} · {p.userName}</p>)}</div>{quest.status==='active'&&canPlay(campaign.role)&&(!joined?<form onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);void run(()=>api(path+'/party','POST',{characterId:f.get('characterId')}));}}><label>{t('Kies je personage','Choose your character')}<select name="characterId" required>{chars.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label><button className="outline" disabled={busy||!chars.length}>{t('Doe mee','Join quest')}</button></form>:<><button className="outline" disabled={busy} onClick={()=>void run(()=>api(path+'/party','DELETE'))}>{t('Verlaat quest','Leave quest')}</button>{quest.objectives.some(o=>!o.done)&&<form onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);void run(()=>api(path+'/contribute','POST',{revision:quest.revision,objective:Number(f.get('objective')),description:f.get('description')}));}}><label>{t('Doel','Objective')}<select name="objective" required>{quest.objectives.map((o,i)=>!o.done&&<option key={i} value={i}>{o.text}</option>)}</select></label><label>{t('Jouw bijdrage','Your contribution')}<textarea name="description" required maxLength={1000}/></label><button className="primary" disabled={busy}>{t('Bijdrage delen','Submit contribution')}</button></form>}</>)}
+ {data.contributions.map(c=><article className="history-card" key={c.id}><strong>{c.userName} · {c.objectiveText}</strong><p>{c.description}</p></article>)}</>}</details>;
+}

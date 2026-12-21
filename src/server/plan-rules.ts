@@ -1,0 +1,22 @@
+import {TIERS,type Tier,type CampaignMode} from '../shared/plans.js';
+import {AssetError} from './asset-rules.js';
+export function effectiveTier(row:{tier?:Tier;paid_until?:number;provider_mode?:string}|null,now=Date.now()):Tier{
+ return row&&row.tier&&(row.provider_mode!=='test'||(process.env.MOLLIE_ALLOW_TEST==='true'&&process.env.MOLLIE_API_KEY?.startsWith('test_')))&&Object.hasOwn(TIERS,row.tier)&&Number(row.paid_until)>now?row.tier:'free';
+}
+export type Seat={user_id:string;role:string;player_mode?:number|boolean};
+export function seats(rows:Seat[]){
+ return {gms:rows.filter(r=>r.role==='gm'||r.role==='assistant_gm').length,players:rows.filter(r=>r.role==='player'||((r.role==='gm'||r.role==='assistant_gm')&&r.player_mode)).length};
+}
+export function fits(tier:Tier,rows:Seat[],mode:CampaignMode){
+ const s=seats(rows);return s.gms<=1&&s.players<=TIERS[tier].players&&(mode!=='manual'||s.gms===1);
+}
+export function checkSeatChange(tier:Tier,mode:CampaignMode,before:Seat[],after:Seat[]){
+ const b=seats(before),a=seats(after);
+ // Grandfather existing oversized campaigns without allowing growth.
+ if((a.gms>1&&a.gms>b.gms)||(a.players>TIERS[tier].players&&a.players>b.players))throw new AssetError(409,'Campaign seat limit reached');
+ if(mode==='manual'&&a.gms===0&&(a.gms<b.gms||a.players>b.players))throw new AssetError(409,'Manual campaigns require a Game Master');
+}
+export function automaticAllowed(tier:Tier,mode:CampaignMode,rows:Seat[]){return mode==='automatic'&&TIERS[tier].ai&&fits(tier,rows,mode);}
+export function addMonthUTC(ms:number){
+ const d=new Date(ms),day=d.getUTCDate();d.setUTCDate(1);d.setUTCMonth(d.getUTCMonth()+1);const last=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)).getUTCDate();d.setUTCDate(Math.min(day,last));return d.getTime();
+}

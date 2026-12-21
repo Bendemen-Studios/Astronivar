@@ -275,27 +275,23 @@ assert.equal((await req(path+'/history','GET',undefined,a.cookie)).data.sessions
 assert.equal((await req(path+'/live/'+noteSession.data.id,'DELETE',undefined,a.cookie)).status,200);
 console.log('Business and private notes smoke checks passed.');
 const autoPath=path+'/autonomy';
-const autoPost=(body,cookie=a.cookie)=>req(autoPath,'POST',body,cookie);
-const setup={action:'start',hours:1,ai:false};
-assert.equal((await autoPost(setup,player.cookie)).status,403);
-assert.equal((await autoPost(setup)).status,200);
-assert.equal((await autoPost(setup)).status,409);
-const vote={action:'vote',day:1,choice:0,source:'rules'};
-assert.equal((await autoPost(vote,player.cookie)).status,200);
-assert.equal((await autoPost({...vote,choice:2},player.cookie)).status,200);
-const view=(await req(autoPath,'GET',undefined,a.cookie)).data.state;
-assert.equal(view.total,1);assert.equal(view.mine,null);assert.ok(!('votes' in view));
-assert.equal((await autoPost({action:'pause',day:1})).status,200);
-assert.equal((await autoPost(vote)).status,409);
-assert.equal((await autoPost({action:'resume',day:1})).status,200);
-assert.equal((await req(path+'/player-mode','PUT',{enabled:true},a.cookie)).status,200);
-assert.equal((await autoPost({action:'pause',day:1})).status,403);
-assert.equal((await autoPost(vote)).status,200);
-assert.equal((await req(path+'/player-mode','PUT',{enabled:false},a.cookie)).status,200);
-assert.equal((await autoPost({action:'pause',day:1})).status,200);
-
-
-
+assert.equal((await req(path+'/plan','GET',undefined,a.cookie)).data.tier,'free');
+assert.equal((await req(path+'/plan/mode','PUT',{mode:'automatic'},a.cookie)).status,403);
+assert.equal((await req(autoPath,'POST',{action:'start',hours:1,ai:true},a.cookie)).status,403);
+assert.equal((await req(path+'/player-mode','PUT',{enabled:true},a.cookie)).status,403);
+const invite=await req(path+'/plan/invite','POST',undefined,a.cookie);assert.equal(invite.status,200);
+const addr2='smoke-join-'+Date.now()+'@example.com';
+assert.equal((await req('/auth/register','POST',{name:'Free join',email:addr2,password:pw})).status,201);
+const player2=await req('/auth/login','POST',{email:addr2,password:pw});
+assert.equal((await req('/campaigns/join','POST',{code:invite.data.code},player2.cookie)).status,200);
+assert.equal((await req(path+'/plan','GET',undefined,a.cookie)).data.players,2);
+const addr3='smoke-full-'+Date.now()+'@example.com';
+assert.equal((await req('/auth/register','POST',{name:'Full join',email:addr3,password:pw})).status,201);
+const player3=await req('/auth/login','POST',{email:addr3,password:pw});
+assert.equal((await req('/campaigns/join','POST',{code:invite.data.code},player3.cookie)).status,409);
+const legacy=await req(path+'/legacy','GET',undefined,player.cookie);assert.equal(legacy.status,200);
+const l=legacy.data.characters.find(ch=>ch.id===pc.data.id);
+assert.equal((await req(path+'/legacy/'+pc.data.id,'PUT',{age:30,autoAge:false,socialStatus:'Pilot',familyName:'Test',notes:'',heirId:null,revision:l.revision},player.cookie)).status,200);
 assert.equal((await req('/auth/logout','POST',undefined,player.cookie)).status,200);
 assert.equal((await req('/auth/me','GET',undefined,player.cookie)).status,401);
 console.log('Integration smoke passed');

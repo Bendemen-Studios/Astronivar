@@ -1,9 +1,63 @@
-# Living Galaxy — Campaign Command v0.8.1
+# Living Galaxy — Campaign Command v0.9.0
 
 Een zelfstandige Nederlandse/Engelse webapp voor een permanente tabletop
 space-opera-campagne, ontworpen voor zelfhosting. Compatibel met elke eigen
 campagnetijdlijn; officiële spelregels blijven extern. Onafhankelijk fanproject,
 niet verbonden aan een uitgever. Geen gekopieerde regelboekteksten of artwork.
+
+## v0.9.0 – Tabletop multiplayer, campaign subscriptions & legacy
+
+New accounts can register and create a free tabletop campaign. The creator
+is the GM and can generate/rotate an invite code from Subscription. Joining
+is free; any existing playing member can sponsor one monthly campaign plan.
+Manual has a human GM; Automatic is available on Hyperspace and above and
+uses Ollama narration, collaborative quests and voting. Built-in dilemmas
+remain available if Ollama is offline. The GM can enter player mode only in
+Automatic with a free player seat. The GM seat stays reserved.
+
+| Plan | GM | Players | Monthly EUR | AI GM |
+|---|---:|---:|---:|---|
+| Free | 1 | 2 | 0.00 | No |
+| Adventure | 1 | 4 | 3.50 | No |
+| Hyperspace | 1 | 8 | 7.50 | Optional |
+| Star Cruiser | 1 | 12 | 12.50 | Optional |
+| Death Star | 1 | 18 | 20.00 | Optional |
+
+Existing campaigns start in Manual/Free. No membership or character is
+deleted; extra non-admin seats become read-only spectators until a slot is
+available. Seats are ordered by account ID; the creator gets priority for
+the GM seat. Old autonomous rounds pause and require an eligible plan.
+GM/assistant-GM share one GM seat. Spectators do not occupy player seats.
+Voice/video remains limited to eight devices; tier caps concern accounts.
+The AI does not execute character changes, payments, dice rolls or death.
+Party quest contributions are reviewed by the human GM in Manual, and in
+Automatic each objective finishes when all currently enrolled active party
+members have contributed. No automated rewards.
+
+Legacy is opt-in. Track age, family, social standing, relationships and heir.
+Automatic aging uses 365 voting-cycle days per year; manual age can be
+edited. Only characters controlled by the same account may be connected
+or designated as heirs. Retirement is explicit; inheritance is a one-time,
+transactional transfer of credits, inventory, ships and businesses to the
+active same-owner heir. No forced births or deaths.
+
+### Mollie monthly billing
+
+Configure a separate staging instance with HTTPS, a test key from Mollie,
+and MOLLIE_ALLOW_TEST=true. Set APP_ORIGIN to your public HTTPS origin.
+The app creates a customer and a first payment on Mollie's hosted checkout;
+after the verified paid webhook it creates a monthly subscription. The
+webhook is POST /api/billing/mollie/webhook (public HTTPS, form body id).
+Status, identity, amount/currency and provider mode are verified directly
+with Mollie. Duplicate payment IDs cannot extend access twice. Cancellation
+stops renewal; entitlements expire at the end of the paid period. PayPal,
+iDEAL/SEPA or cards depend on the merchant's recurring payment methods.
+The payer can refresh the first payment and recent renewals from Subscription, and cancel from My Account even after leaving a campaign. No live key is
+required for the Free tier. Never switch test and live keys on the same
+database. No mid-period upgrades, prorating or self-service refunds yet.
+Live checkout additionally requires MOLLIE_ENABLE_LIVE=true. Before going live, validate first and recurring payments, failure, cancellation,
+refund/chargeback and duplicate callbacks on staging; configure merchant
+receipts, cancellation policy and tax/commercial obligations independently.
 
 ## v0.8.1 – International & Stability
 

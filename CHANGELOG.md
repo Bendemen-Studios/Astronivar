@@ -1,4 +1,10 @@
 # Changelog
+## 0.9.0
+- Free account registration, campaign invite codes, five campaign subscription tiers, seat limits and manual/automatic gameplay.
+- Mollie checkout and recurring payment webhooks, sandbox configuration, cancellation.
+- Collaborative quest participation, shared contributions and AI GM narration.
+- Character family, age, social standing, retirement and transactional inheritance. Migration 011.
+
 ## 0.8.1
 - English by default; Dutch toggle retained; new autonomous dilemmas and mission labels in English.
 - MariaDB compatibility for migrations 005 and 006; configurable password minimum and clearer bootstrap errors.

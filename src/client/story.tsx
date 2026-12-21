@@ -1,3 +1,4 @@
+import {QuestParty} from './quest-party';
 import {NoteReview} from './notes';
 import {useEffect,useState} from 'react';
 import {canManage,type Campaign} from '../shared/model';
@@ -9,7 +10,7 @@ export const tr=(lang:Lang,nl:string,en:string)=>lang==='nl'?nl:en;
 const statusNames={planned:['Gepland','Planned'],active:['Actief','Active'],completed:['Voltooid','Completed'],failed:['Mislukt','Failed'],abandoned:['Afgebroken','Abandoned']} as const;
 export const statusLabel=(lang:Lang,s:keyof typeof statusNames)=>tr(lang,statusNames[s][0],statusNames[s][1]);
 export const storyNames:Record<StoryKind,[string,string]>={missions:['Missies & quests','Missions & quests'],factions:['Facties & reputatie','Factions & reputation'],npcs:['NPC-beheer','NPC management']};
-export function StoryPanel({campaign,lang,refreshKey,api,report,kind}:Props&{kind:StoryKind}){
+export function StoryPanel({campaign,lang,refreshKey,api,report,kind,userId}:Props&{kind:StoryKind;userId:string}){
  const t=(nl:string,en:string)=>tr(lang,nl,en),gm=canManage(campaign.role),path='/campaigns/'+campaign.id+'/story/'+kind;
  const [rows,setRows]=useState<StoryEntry[]>([]),[loading,setLoading]=useState(true),[q,setQ]=useState(''),[edit,setEdit]=useState<{id:string|null;revision:number;data:StoryDraft}|null>(null),[busy,setBusy]=useState(false),[filter,setFilter]=useState('all');
  const reload=()=>api<StoryEntry[]>(path).then(setRows);
@@ -22,6 +23,7 @@ export function StoryPanel({campaign,lang,refreshKey,api,report,kind}:Props&{kin
  <div className="panel"><div className="fields-grid"><label>{t('Zoeken','Search')}<input value={q} onChange={e=>setQ(e.target.value)}/></label><label>{t('Filter','Filter')}<select value={filter} onChange={e=>setFilter(e.target.value)}><option value="all">{t('Alles','All')}</option>{kind==='missions'?missionStatuses.map(s=><option key={s} value={s}>{statusLabel(lang,s)}</option>):gm&&<><option value="public">{t('Openbaar','Public')}</option><option value="hidden">{t('Verborgen','Hidden')}</option></>}</select></label></div>
  {loading?<p>{t('Laden…','Loading…')}</p>:filtered.length===0?<p className="muted">{t('Geen vermeldingen.','No entries.')}</p>:<div className="story-grid">{filtered.map(r=><article className="story-card" key={r.id}><div className="panel-heading"><h3>{r.name}</h3>{!r.visible&&<span className="tag private">GM</span>}{kind==='missions'&&<span className="tag">{statusLabel(lang,r.status)}</span>}</div><p className="muted preserve">{r.description}</p>
  {kind==='missions'&&<><progress value={r.objectives.filter(o=>o.done).length} max={r.objectives.length||1}/><small>{r.objectives.filter(o=>o.done).length}/{r.objectives.length} {t('doelen','objectives')}</small>{r.objectives.map((o,i)=><div className={'objective '+(o.done?'done':'')} key={i}>{o.done?'✓':'○'} {o.text}</div>)}{r.reward&&<p className="gold">{t('Beloning','Reward')}: {r.reward}</p>}</>}
+ {kind==='missions'&&r.visible&&<QuestParty campaign={campaign} quest={r} lang={lang} api={api} refreshKey={refreshKey} report={report} userId={userId} reload={reload}/>}
  {kind==='factions'&&<><div className="rep-label"><strong className={r.reputation<0?'loss':'gain'}>{r.reputation>0?'+':''}{r.reputation}</strong><span>{r.reputation>=60?t('Bondgenoot','Allied'):r.reputation>=20?t('Vriendelijk','Friendly'):r.reputation<=-60?t('Vijandig','Hostile'):r.reputation<=-20?t('Wantrouwend','Distrustful'):t('Neutraal','Neutral')}</span></div><progress value={r.reputation+100} max={200}/></>}
  {kind==='npcs'&&<div className="button-group">{[r.location,r.affiliation,r.condition].filter(Boolean).map((v,i)=><span className="tag" key={i}>{v}</span>)}</div>}
  {gm&&r.gmNotes&&<details><summary>{t('GM-notities','GM notes')}</summary><p className="preserve muted">{r.gmNotes}</p></details>}{gm&&<button className="outline" onClick={()=>select(r)}>{t('Bewerken','Edit')}</button>}</article>)}</div>}</div>
