@@ -176,9 +176,25 @@ Schedule daily backups using the service user's crontab, e.g.:
 
 Set backup retention separately and monitor disk usage; copy encrypted backups
 off the VPS. For future clean Git working trees, `bash deploy/update-vps.sh`
-stops PM2, makes a backup, fast-forwards main, builds and restarts. On failure,
+fetches and verifies main before stopping PM2, makes a backup, fast-forwards,
+builds and restarts. On failure,
 inspect the error before restarting. This script refuses tracked local changes
 and assumes the PM2 name living-galaxy (override PM2_NAME).
+
+After the GitHub repository is renamed from Living-Galaxy to Astronivar,
+update the existing VPS clone's origin URL once (preserve SSH authentication
+if your clone uses SSH):
+
+```bash
+cd /var/www/living-galaxy
+git remote set-url origin https://github.com/Bendemen-Studios/Astronivar.git
+bash deploy/update-vps.sh
+```
+
+The previous GitHub URL normally redirects to the renamed repository, but
+do not reuse the old repository name for another project.
+The VPS directory, PM2 process name, .env, database and backups stay unchanged.
+
 
 ## In deze versie
 
