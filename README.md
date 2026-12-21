@@ -1,8 +1,39 @@
-# Astronivar — Campaign Command v0.14.0
+# Astronivar — Campaign Command v0.14.1
 
 Een zelfstandige Nederlandse/Engelse webapp voor een permanente tabletop
 space-opera-campagne, ontworpen voor zelfhosting. Compatibel met elke eigen
 campagnetijdlijn; officiële spelregels blijven extern. Een oorspronkelijk sciencefiction-universum met eigen facties, locaties en catalogus.
+
+## v0.14.1 — Monthly Meet & Play
+
+Meet & Play is now an independent public event campaign, accessible from the
+main sidebar without selecting or joining a private campaign. Any registered
+account can join free, once per event, using a temporary fictional alias and
+one of four event roles. No private character, ship, location, campaign date,
+XP, treasury, subscription, or inventory is read or changed by event gameplay.
+
+The first Sunday of each month at 10:00 Europe/Amsterdam starts a seven-day
+event; daily chapters close at 10:00. The server worker runs every 30 seconds.
+Ollama generates the opening, three choice scenes, narrative outcomes and
+finale from the shared event's story only. Each participant gets one choice
+and server d20 per chapter; matching the choice's role adds +3. The most-voted
+choice wins (ties: first tied choice); the outcome is successful when at least
+half of its voters pass their checks. No votes means no chosen action.
+Narration cannot change these server-side results. Optional roleplay notes and
+fictional aliases are public to signed-in event viewers, but are never sent to
+Ollama. Completed events retain a read-only chronicle and finale.
+
+Uses the existing NOTETAKER_PROVIDER=ollama, OLLAMA_BASE_URL and
+OLLAMA_STORY_MODEL (or OLLAMA_SUMMARY_MODEL) configuration; no extra AI service
+or paid campaign plan is needed. If Ollama is unavailable or returns invalid
+JSON, the event proceeds using original local rules and is visibly labeled
+as such. The worker catches up to the current chapter if the VPS was offline,
+rather than replaying missed scenes. Migration 018 is additive.
+
+Direct campaign meetup proposals, turns, positions and meeting expeditions
+are no longer writable (HTTP 410). Existing history is preserved and may be
+viewed through the original multiplayer opt-in access. Alliances, optional
+alliance expeditions and weekly Global Missions remain unchanged.
 
 ## v0.14.0 — Ships & Exploration
 
@@ -29,9 +60,8 @@ existing campaign atlas and grants two parts. Scans and some public journeys
 generate a pending space event, resolved from the Bridge. A successful discovery
 does not move the campaign or change its galactic date.
 
-Multiplayer → accepted alliance or Meet & Play → Shared expedition. Both public
-profiles must be enabled and match continuity, era, date and location; meetings
-also honor the agreed time/location. Each campaign contributes one own active crew
+Multiplayer → accepted alliance → Shared expedition (from v0.14.1). Both public
+profiles must be enabled and match continuity, era, date and location. Each campaign contributes one own active crew
 member aboard an operational public ship at the rendezvous. Survey, piloting or
 engineering checks determine a shared narrative outcome; no private character data,
 credits or inventories are exchanged. Manual organizers start expeditions and
@@ -123,10 +153,8 @@ Combat supports d20 initiative and one attack per turn, range, blocked sight,
 defense, attack modifier, damage dice, natural 1/20 and critical damage.
 Token HP is separate from character sheets. Automatic parties can generate a
 site encounter and resolve enemy turns without a human GM (rule-based).
-Manual GM can create and edit encounters. Shared Meet & Play now has an 8×6
-shared scene with authorized character tokens; only mutually accepted and
-timeline-compatible meetings can be moved in. Cross-campaign battles/economies
-remain separate; shared scenes support roleplay and dice.
+Manual GM can create and edit encounters. Historical direct meetup scenes are
+read-only from v0.14.1; the independent monthly Meet & Play replaces them.
 
 Ship travel keeps the previous fuel and travel log; optionally move the party
 from its current public departure location (GM or eligible Automatic mode)
@@ -166,10 +194,8 @@ the integration smoke suite (creates persistent test records).
   bonus; weekly and all-time scores are independent of subscription price.
 - Multiplayer is opt-in. The organizer shares an alias and continuity label;
   participating campaigns expose their story era, date, location and scores.
-  Alliances require acceptance by both organizers. Meet & Play suggests
-  compatible campaigns; shared scenes require the exact matching continuity,
-  era, date and agreed location (case/whitespace insensitive), plus optional
-  real-world scheduled time. Players use their own characters and server d20.
+  Alliances require acceptance by both organizers. Direct meetup scenes were
+  replaced by the independent monthly Meet & Play in v0.14.1.
 - Shared scenes are text-based; the local tabletop remains the main game.
   No automatic transfer of credits, assets or consequences across campaigns.
   Prior campaign records remain intact; review any custom legacy names manually.

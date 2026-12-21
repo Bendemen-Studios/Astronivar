@@ -312,11 +312,14 @@ const scores=await req(mp+'/global','GET',undefined,player.cookie);assert.ok(sco
 const otherCampaign=await req('/campaigns','POST',{...body,name:'Shared test '+randomUUID()},player3.cookie);assert.equal(otherCampaign.status,201);
 const otherPath='/campaigns/'+otherCampaign.data.id,otherMp=otherPath+'/multiplayer';
 assert.equal((await req(otherMp+'/profile','PUT',{...mpProfile,alias:'Partner '+randomUUID()},player3.cookie)).status,200);
-const meet=await req(mp+'/links','POST',{target:otherCampaign.data.id,kind:'meeting',scheduledAt:null},a.cookie);assert.equal(meet.status,201);
+assert.equal((await req(mp+'/links','POST',{target:otherCampaign.data.id,kind:'meeting',scheduledAt:null},a.cookie)).status,410);
+const meet=await req(mp+'/links','POST',{target:otherCampaign.data.id,kind:'alliance',scheduledAt:null},a.cookie);assert.equal(meet.status,201);
 assert.equal((await req(mp+'/links/'+meet.data.id+'/respond','POST',{action:'accept'},a.cookie)).status,409);
 assert.equal((await req(otherMp+'/links/'+meet.data.id+'/respond','POST',{action:'accept'},player3.cookie)).status,200);
-assert.equal((await req(mp+'/links/'+meet.data.id+'/turns','POST',{characterId:pc.data.id,action:'We arrive.',roll:true},player.cookie)).status,200);
-const scene=await req(otherMp+'/links/'+meet.data.id+'/turns','GET',undefined,player3.cookie);assert.equal(scene.data.turns.length,1);assert.ok(scene.data.turns[0].dice>=1&&scene.data.turns[0].dice<=20);
+assert.equal((await req(mp+'/links/'+meet.data.id+'/turns','POST',{characterId:pc.data.id,action:'Legacy action',roll:true},player.cookie)).status,410);
+assert.equal((await req('/community-event/public')).status,200);
+assert.equal((await req('/community-event')).status,401);
+assert.equal((await req('/community-event','GET',undefined,player3.cookie)).status,200);
 // Galactic World: fog, ownership, paid-only generation, revision and shared position boundaries.
 const wpLoc=await req(path+'/galaxy/locations','POST',{...place,name:body.location},a.cookie);assert.equal(wpLoc.status,201);
 const wp=path+'/world/'+wpLoc.data.id;
@@ -378,14 +381,9 @@ const partnerChar=await req(otherPath+'/characters','POST',{...char,ownerId:play
 const partnerShip=await req(otherPath+'/ships','POST',{...shipBody,name:'Partner ship',ownerCharacterId:partnerChar.data.id,locationId:partnerLoc.data.id,crew:[]},player3.cookie);assert.equal(partnerShip.status,201);
 assert.equal((await req(partnerExp,'POST',{...ownContribution,shipId:partnerShip.data.id,characterId:partnerChar.data.id},player3.cookie)).status,200);
 assert.ok((await req(exp,'GET',undefined,player.cookie)).data.active.outcome);
-const pos=mp+'/links/'+meet.data.id+'/position';
-assert.equal((await req(pos,'POST',{characterId:pc.data.id,x:2,y:2},player.cookie)).status,400);
-assert.equal((await req(pos,'POST',{characterId:pc.data.id,x:0,y:0},player.cookie)).status,200);
-assert.equal((await req(pos,'POST',{characterId:pc.data.id,x:1,y:0},player.cookie)).status,200);
-assert.equal((await req(otherMp+'/links/'+meet.data.id+'/turns','GET',undefined,player3.cookie)).data.positions[0].x,1);
+assert.equal((await req(mp+'/links/'+meet.data.id+'/position','POST',{characterId:pc.data.id,x:0,y:0},player.cookie)).status,410);
 assert.equal((await req(otherPath,'PATCH',{...body,galaxyDate:'2'},player3.cookie)).status,200);
-assert.equal((await req(mp+'/links/'+meet.data.id+'/turns','POST',{characterId:pc.data.id,action:'Out of sync.',roll:false},player.cookie)).status,409);
-assert.equal((await req(pos,'POST',{characterId:pc.data.id,x:2,y:0},player.cookie)).status,409);
+assert.equal((await req(exp,'GET',undefined,player.cookie)).data.available,false);
 console.log('Integration smoke passed');
 
 // Character & Progression: managed creation, ownership, revision and skill modifier.

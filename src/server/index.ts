@@ -2,6 +2,7 @@ import {registerBusinessAutomation,startBusinessAutomation} from './business-aut
 import {registerWorldRoutes} from './world-routes.js';
 import {universe} from '../shared/universe.js';
 import {newStory} from '../shared/story.js';
+import {registerCommunityEvents,startCommunityEvents} from './community-events.js';
 import {registerMultiplayer,startGlobalMissions} from './multiplayer.js';
 import {registerIntelligence} from './intelligence.js';
 import {registerAiGm} from './ai-gm.js';
@@ -163,6 +164,7 @@ io.on('connection',socket=>{socket.on('watch',async(id:unknown)=>{try{if(typeof 
 async function notify(id:string,privateToGm=false,ownerId?:string|null){const sockets=await io.in('campaign:'+id).fetchSockets();for(const s of sockets){try{const u=await auth(s.handshake.headers.cookie);if(!u)throw Error();const c=await campaign(u,id);if(!privateToGm||canManage(c.role)||u.id===ownerId)s.emit('campaign-changed',id);}catch{s.emit('access-lost');await s.leave('campaign:'+id);}}}
 registerCampaignPlans(app,{requireUser,campaign,notify});
 registerMultiplayer(app,{requireUser,campaign,notify});
+registerCommunityEvents(app,{requireUser});
 registerWorldRoutes(app,{requireUser,campaign,notify});
 registerBusinessAutomation(app,{requireUser,campaign,notify});
 registerLegacyQuests(app,{requireUser,campaign,notify});
@@ -200,6 +202,7 @@ await migrate();
 startCycles();
 startIntelligence();
 startGlobalMissions();
+startCommunityEvents();
 startBusinessAutomation(notify);
 await query('DELETE FROM sessions WHERE expires_at<=UTC_TIMESTAMP()');
 const cleanup=setInterval(()=>void query('DELETE FROM sessions WHERE expires_at<=UTC_TIMESTAMP()').catch(console.error),3600000);cleanup.unref();

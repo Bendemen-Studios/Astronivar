@@ -21,3 +21,5 @@ for i in {1..30}; do
 done
 curl -fsS "$TEST_ORIGIN/api/health" >/dev/null
 node tests/smoke.mjs
+
+node tests/community-integration.mjs

@@ -1,4 +1,9 @@
 # Changelog
+## 0.14.1 — Monthly Meet & Play
+- Replace direct campaign meetups with a free, independent public seven-day event each first Sunday at 10:00 Amsterdam time.
+- Ollama creates and advances daily d20 group-choice chapters; validated local fallback, event avatars, finale and read-only archives.
+- Additive migration 018 isolates event gameplay from private campaigns and subscription limits. Existing meetup history is retained; legacy writes are disabled.
+
 ## 0.14.0 — Ships & Exploration
 - Interactive six-room ship interiors, persistent crew positions, station-specific d20 checks and bridge piloting in eligible automatic campaigns.
 - Persistent space combat with weapons, evasive manoeuvres, shield restoration, retreat and actual hull damage; manual GM or rule-driven enemy rounds.

@@ -1,7 +1,6 @@
 import {check,expeditionAvailable,contributeExpedition,DAY} from './ship-operations-rules.js';
 import type {Expedition,ExpeditionView} from '../shared/ship-operations.js';
 import type {Sheet} from '../shared/model.js';
-import {sharedPositionAllowed} from './world-rules.js';
 import {randomUUID,randomInt} from 'node:crypto';
 import type {Express,Request,Response,NextFunction} from 'express';
 import type {PoolConnection} from 'mariadb';
@@ -11,7 +10,7 @@ import {transaction} from './asset-routes.js';
 import {AssetError} from './asset-rules.js';
 import {canPlay,canManage,type Campaign,type User} from '../shared/model.js';
 import type {GlobalMission,Profile,Timeline,MultiplayerLink,Ranking} from '../shared/multiplayer.js';
-import {missionWeek,generateMission,normalize,sameContinuity,timelineMatch,locationMatch,meetingPlayable,meetingSuggestion,missionPoints,ranked} from './multiplayer-rules.js';
+import {missionWeek,generateMission,normalize,sameContinuity,timelineMatch,locationMatch,missionPoints,ranked} from './multiplayer-rules.js';
 import {planState} from './plan-db.js';
 import {TIERS} from '../shared/plans.js';
 type DB=PoolConnection|typeof pool;
@@ -62,9 +61,6 @@ async function pair<T>(a:string,b:string,work:(db:PoolConnection)=>Promise<T>){
 }
 function otherId(r:any,cid:string){return r.campaign_a===cid?r.campaign_b:r.campaign_a;}
 async function linkById(db:DB,id:string,cid:string){const [r]=await db.query('SELECT * FROM multiplayer_links WHERE id=? AND (campaign_a=? OR campaign_b=?)',[id,cid,cid]);need(r,'Multiplayer link not found',404);return r;}
-function playable(r:any,a:any,b:any,now=Date.now()){
- return r.kind==='meeting'&&r.status==='accepted'&&a?.enabled&&b?.enabled&&meetingPlayable(asTimeline(a),asTimeline(b),asTimeline(r))&&(!r.scheduled_ms||now>=Number(r.scheduled_ms));
-}
 export function registerMultiplayer(app:Express,ctx:Ctx){
  const base='/api/campaigns/:id/multiplayer',guard=async(req:Request)=>{const u=await ctx.requireUser(req);const c=await ctx.campaign(u,uuid.parse(req.params.id));await member(pool,c.id,u);return {u,c};};
  app.get(base+'/global',route(async(req,res)=>{
@@ -106,11 +102,11 @@ export function registerMultiplayer(app:Express,ctx:Ctx){
  app.get(base+'/directory',route(async(req,res)=>{
   const {u,c}=await guard(req),p=await profile(pool,c.id),m=await member(pool,c.id,u),manage=(p.created_by===u.id&&['gm','assistant_gm'].includes(m.role))||canManage(c.role);
   const list=p.enabled?await query('SELECT c.id,c.era,c.galaxy_date,c.location,p.alias,p.continuity FROM campaigns c JOIN multiplayer_profiles p ON p.campaign_id=c.id AND p.enabled=TRUE WHERE c.id<>? ORDER BY p.alias LIMIT 250',[c.id]):[];
-  const own=asTimeline(p),directory=list.map((r:any)=>({id:r.id,alias:r.alias,continuity:r.continuity,era:r.era,date:r.galaxy_date,location:r.location,timelineMatch:timelineMatch(own,asTimeline(r)),locationMatch:locationMatch(own,asTimeline(r)),suggestion:meetingSuggestion(own,asTimeline(r))})).sort((a:any,b:any)=>Number(b.timelineMatch)-Number(a.timelineMatch)||Number(b.locationMatch)-Number(a.locationMatch)||a.alias.localeCompare(b.alias));
+  const own=asTimeline(p),directory=list.map((r:any)=>({id:r.id,alias:r.alias,continuity:r.continuity,era:r.era,date:r.galaxy_date,location:r.location,timelineMatch:timelineMatch(own,asTimeline(r)),locationMatch:locationMatch(own,asTimeline(r)),suggestion:'Meet & Play is now an independent monthly community event.'})).sort((a:any,b:any)=>Number(b.timelineMatch)-Number(a.timelineMatch)||Number(b.locationMatch)-Number(a.locationMatch)||a.alias.localeCompare(b.alias));
   const links=await query('SELECT * FROM multiplayer_links WHERE campaign_a=? OR campaign_b=? ORDER BY created_ms DESC LIMIT 100',[c.id,c.id]);
   const profiles=new Map<string,any>([[c.id,p]]);
   for(const id of new Set<string>(links.map((r:any)=>otherId(r,c.id))))profiles.set(id,await profile(pool,id));
-  const records:MultiplayerLink[]=links.map((r:any)=>{const other=profiles.get(otherId(r,c.id));return {id:r.id,kind:r.kind,status:r.status,incoming:r.proposed_by!==c.id,otherAlias:other?.enabled?other.alias:'Unavailable campaign',title:r.title,premise:r.premise,continuity:r.continuity,era:r.era,date:r.galaxy_date,location:r.location,scheduledAt:r.scheduled_ms===null?null:Number(r.scheduled_ms),canPlay:!!playable(r,p,other)};});
+  const records:MultiplayerLink[]=links.map((r:any)=>{const other=profiles.get(otherId(r,c.id));return {id:r.id,kind:r.kind,status:r.status,incoming:r.proposed_by!==c.id,otherAlias:other?.enabled?other.alias:'Unavailable campaign',title:r.title,premise:r.premise,continuity:r.continuity,era:r.era,date:r.galaxy_date,location:r.location,scheduledAt:r.scheduled_ms===null?null:Number(r.scheduled_ms),canPlay:false};});
   res.json({profile:publicProfile(p),manage,ownTimeline:{continuity:p.continuity||'',era:p.era,date:p.galaxy_date,location:p.location},directory,links:records});
  }));
  app.put(base+'/profile',route(async(req,res)=>{
@@ -122,19 +118,20 @@ export function registerMultiplayer(app:Express,ctx:Ctx){
  }));
  app.post(base+'/links',route(async(req,res)=>{
   const {u,c}=await guard(req),b=z.object({target:uuid,kind:z.enum(['alliance','meeting']),scheduledAt:z.number().int().positive().nullable()}).strict().parse(req.body);
-  if(b.scheduledAt!==null)need(b.scheduledAt>=Date.now()-60000&&b.scheduledAt<=Date.now()+90*86400000,'Choose a time within the next 90 days',400);
+  need(b.kind==='alliance','Meet & Play is now a public monthly event',410);
+  need(b.scheduledAt===null,'Alliances do not have a scheduled meeting',400);
   const id=randomUUID();
   await pair(c.id,b.target,async db=>{
    await organizer(db,c.id,u,c);const a=await profile(db,c.id),other=await profile(db,b.target);need(a.enabled&&other?.enabled,'Both campaigns must enable multiplayer');
    const ta=asTimeline(a),tb=asTimeline(other);
    need(sameContinuity(ta,tb),'The campaigns belong to different continuities',409);
-   if(b.kind==='meeting')need(timelineMatch(ta,tb),'Campaign era and galactic date must match',409);
+
    const [aId,bId]=[c.id,b.target].sort();
    const [old]=await db.query("SELECT id FROM multiplayer_links WHERE campaign_a=? AND campaign_b=? AND kind=? AND status IN ('pending','accepted')",[aId,bId,b.kind]);need(!old,'A proposal or active link already exists',409);
-   const location=b.kind==='meeting'?tb.location:'';
-   const title=b.kind==='alliance'?'Alliance charter':'Rendezvous at '+location;
-   const premise=b.kind==='alliance'?'Establish a cooperative relationship between the campaigns. Coordinate shared quests and future encounters without merging private campaign data.':meetingSuggestion(ta,tb);
-   await db.query('INSERT INTO multiplayer_links(id,campaign_a,campaign_b,proposed_by,kind,title,premise,continuity,era,galaxy_date,location,scheduled_ms,created_ms) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)',[id,aId,bId,c.id,b.kind,title.slice(0,120),premise.slice(0,1000),ta.continuity,ta.era,ta.date,location,b.kind==='meeting'?b.scheduledAt:null,Date.now()]);
+   const location='';
+   const title='Alliance charter';
+   const premise='Establish a cooperative relationship between the campaigns. Coordinate optional shared quests without merging private campaign data.';
+   await db.query('INSERT INTO multiplayer_links(id,campaign_a,campaign_b,proposed_by,kind,title,premise,continuity,era,galaxy_date,location,scheduled_ms,created_ms) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)',[id,aId,bId,c.id,b.kind,title.slice(0,120),premise.slice(0,1000),ta.continuity,ta.era,ta.date,location,null,Date.now()]);
   });await Promise.all([ctx.notify(c.id),ctx.notify(b.target)]);res.status(201).json({id});
  }));
  app.post(base+'/links/:linkId/respond',route(async(req,res)=>{
@@ -144,8 +141,7 @@ export function registerMultiplayer(app:Express,ctx:Ctx){
    await organizer(db,c.id,u,c);const r=await linkById(db,id,c.id);
    if(b.action==='close'){need(['pending','accepted'].includes(r.status),'Link is already closed',409);await db.query("UPDATE multiplayer_links SET status='closed' WHERE id=?",[id]);return;}
    need(r.status==='pending'&&r.proposed_by!==c.id,'Only the receiving organizer may respond',409);
-   if(b.action==='accept'){const a=await profile(db,c.id),p=await profile(db,other);need(a.enabled&&p.enabled,'Both campaigns must enable multiplayer');need(sameContinuity(asTimeline(a),asTimeline(p))&&sameContinuity(asTimeline(a),asTimeline(r)),'Continuity changed',409);
-    if(r.kind==='meeting')need(timelineMatch(asTimeline(a),asTimeline(p))&&timelineMatch(asTimeline(a),asTimeline(r)),'Timeline changed before acceptance',409);}
+   if(b.action==='accept'){need(r.kind==='alliance','Meet & Play is now a public monthly event',410);const a=await profile(db,c.id),p=await profile(db,other);need(a.enabled&&p.enabled,'Both campaigns must enable multiplayer');need(sameContinuity(asTimeline(a),asTimeline(p))&&sameContinuity(asTimeline(a),asTimeline(r)),'Continuity changed',409);}
    await db.query('UPDATE multiplayer_links SET status=? WHERE id=?',[b.action==='accept'?'accepted':'declined',id]);
   });await Promise.all([ctx.notify(c.id),ctx.notify(other)]);res.json({ok:true});
  }));
@@ -156,14 +152,14 @@ export function registerMultiplayer(app:Express,ctx:Ctx){
   const [r]=await db.query('SELECT payload FROM shared_expeditions WHERE link_id=?',[id]);
   return r?(typeof r.payload==='string'?JSON.parse(r.payload):r.payload):{active:null,history:[]};
  }
- const expeditionReady=(r:any,a:any,b:any,now=Date.now())=>r.status==='accepted'&&a?.enabled&&b?.enabled&&sameContinuity(asTimeline(a),asTimeline(r))&&expeditionAvailable(asTimeline(a),asTimeline(b),r.kind==='meeting'?asTimeline(r):null,r.scheduled_ms?Number(r.scheduled_ms):null,now);
+ const expeditionReady=(r:any,a:any,b:any,now=Date.now())=>r.kind==='alliance'&&r.status==='accepted'&&a?.enabled&&b?.enabled&&sameContinuity(asTimeline(a),asTimeline(r))&&expeditionAvailable(asTimeline(a),asTimeline(b),null,null,now);
  app.get(expeditionPath,route(async(req,res)=>{
-  const {u,c}=await guard(req),id=uuid.parse(req.params.linkId),r=await linkById(pool,id,c.id),a=await profile(pool,c.id),b=await profile(pool,otherId(r,c.id));
-  need(r.status==='accepted'&&a.enabled&&b?.enabled,'Expedition unavailable',409);
+  const {c}=await guard(req),id=uuid.parse(req.params.linkId),r=await linkById(pool,id,c.id),a=await profile(pool,c.id),b=await profile(pool,otherId(r,c.id));
+  need((r.status==='accepted'||r.kind==='meeting'&&r.status==='closed')&&a.enabled&&b?.enabled,'Expedition unavailable',409);
   const s=await readExpedition(pool,id),p=await planState(pool,c.id),mine=r.campaign_a===c.id?'a':'b';
   const current=s.active&&s.active.finished===null?s.active:null;
   const available=!!expeditionReady(r,a,b)&&(!current||expeditionAvailable(asTimeline(a),asTimeline(b),{continuity:current.continuity,era:current.era,date:current.date,location:current.location},null,Date.now()));
-  const view:ExpeditionView={...s,available,mine,canPlay:canPlay(c.role)&&(p.mode==='manual'||p.automatic),canStart:p.mode==='manual'?canManage(c.role):p.automatic&&canPlay(c.role)};res.json(view);
+  const view:ExpeditionView={...s,available,mine,canPlay:canPlay(c.role)&&(p.mode==='manual'||p.automatic),canStart:r.kind==='alliance'&&(p.mode==='manual'?canManage(c.role):p.automatic&&canPlay(c.role))};res.json(view);
  }));
  app.post(expeditionPath,route(async(req,res)=>{
   const {u,c}=await guard(req),id=uuid.parse(req.params.linkId),body=z.discriminatedUnion('action',[
@@ -174,6 +170,7 @@ export function registerMultiplayer(app:Express,ctx:Ctx){
   need(canPlay(c.role));const initial=await linkById(pool,id,c.id),other=otherId(initial,c.id);
   await pair(c.id,other,async db=>{
    const r=await linkById(db,id,c.id),a=await profile(db,c.id),b=await profile(db,other),p=await planState(db,c.id);
+   need(r.kind==='alliance','Legacy Meet & Play expeditions are read-only',410);
    await activeSeat(db,c.id,u);
    const s=await readExpedition(db,id),now=Date.now();
    if(body.action==='cancel'){
@@ -209,30 +206,14 @@ export function registerMultiplayer(app:Express,ctx:Ctx){
  }));
  app.get(base+'/links/:linkId/turns',route(async(req,res)=>{
   const {c,u}=await guard(req),id=uuid.parse(req.params.linkId),r=await linkById(pool,id,c.id),p=await profile(pool,c.id),other=await profile(pool,otherId(r,c.id));
-  need(r.kind==='meeting'&&r.status==='accepted'&&p.enabled&&other?.enabled,'Meeting unavailable');
+  need(r.kind==='meeting'&&['accepted','closed'].includes(r.status)&&p.enabled&&other?.enabled,'Meeting unavailable');
   const turns=await query('SELECT id,campaign_alias AS alias,character_name AS characterName,action_text AS action,dice_value AS dice,created_ms AS at FROM multiplayer_turns WHERE link_id=? ORDER BY created_ms DESC,id DESC LIMIT 100',[id]);
   const positions=await query("SELECT ch.id AS characterId,ch.name AS characterName,p.alias,mp.x,mp.y,ch.owner_id=? AND mp.campaign_id=? AS mine FROM multiplayer_positions mp JOIN characters ch ON ch.id=mp.character_id AND ch.campaign_id=mp.campaign_id JOIN multiplayer_profiles p ON p.campaign_id=mp.campaign_id WHERE mp.link_id=? AND ch.status='active'",[u.id,c.id,id]);
-  res.json({positions:positions.map((x:any)=>({...x,x:Number(x.x),y:Number(x.y),mine:!!x.mine})),canPlay:!!playable(r,p,other),turns:turns.reverse().map((t:any)=>({...t,at:Number(t.at),dice:t.dice===null?null:Number(t.dice)}))});
+  res.json({positions:positions.map((x:any)=>({...x,x:Number(x.x),y:Number(x.y),mine:!!x.mine})),canPlay:false,turns:turns.reverse().map((t:any)=>({...t,at:Number(t.at),dice:t.dice===null?null:Number(t.dice)}))});
  }));
- app.post(base+'/links/:linkId/position',route(async(req,res)=>{
-  const {u,c}=await guard(req),id=uuid.parse(req.params.linkId),b=z.object({characterId:uuid,x:z.number().int().min(0).max(7),y:z.number().int().min(0).max(5)}).strict().parse(req.body);
-  need(canPlay(c.role));const initial=await linkById(pool,id,c.id),other=otherId(initial,c.id);
-  await pair(c.id,other,async db=>{
-   await activeSeat(db,c.id,u);const r=await linkById(db,id,c.id),p=await profile(db,c.id),q=await profile(db,other);need(playable(r,p,q),'Meetup requires matching timeline and location',409);
-   await ownCharacter(db,c.id,u,b.characterId);
-   const [old]=await db.query('SELECT x,y FROM multiplayer_positions WHERE link_id=? AND character_id=?',[id,b.characterId]);
-   need(sharedPositionAllowed(old?{x:Number(old.x),y:Number(old.y)}:undefined,b),'Move one adjacent tile or enter at 1,1',400);
-   await db.query('INSERT INTO multiplayer_positions(link_id,character_id,campaign_id,x,y) VALUES(?,?,?,?,?) ON DUPLICATE KEY UPDATE x=VALUES(x),y=VALUES(y)',[id,b.characterId,c.id,b.x,b.y]);
-  });await Promise.all([ctx.notify(c.id),ctx.notify(other)]);res.json({ok:true});
- }));
- app.post(base+'/links/:linkId/turns',route(async(req,res)=>{
-  const {u,c}=await guard(req),id=uuid.parse(req.params.linkId),b=z.object({characterId:uuid,action:text(1000),roll:z.boolean()}).strict().parse(req.body);
-  need(canPlay(c.role));const initial=await linkById(pool,id,c.id),otherIdValue=otherId(initial,c.id);
-  await pair(c.id,otherIdValue,async db=>{
-   await activeSeat(db,c.id,u);const r=await linkById(db,id,c.id),p=await profile(db,c.id),other=await profile(db,otherIdValue);need(playable(r,p,other),'Meetup requires accepted proposal, matching timeline, location and scheduled time',409);
-   const name=await ownCharacter(db,c.id,u,b.characterId);
-   const [recent]=await db.query('SELECT created_ms FROM multiplayer_turns WHERE link_id=? AND user_id=? ORDER BY created_ms DESC LIMIT 1',[id,u.id]);need(!recent||Date.now()-Number(recent.created_ms)>=2000,'Please wait before posting again',429);
-   await db.query('INSERT INTO multiplayer_turns(id,link_id,campaign_id,user_id,character_name,campaign_alias,action_text,dice_value,created_ms) VALUES(?,?,?,?,?,?,?,?,?)',[randomUUID(),id,c.id,u.id,name,p.alias,b.action,b.roll?randomInt(1,21):null,Date.now()]);
-  });await Promise.all([ctx.notify(c.id),ctx.notify(otherIdValue)]);res.json({ok:true});
+ // Legacy meetup data remains readable, but new direct campaign meetings cannot be played.
+ for(const suffix of ['position','turns'])app.post(base+'/links/:linkId/'+suffix,route(async(req,_res)=>{
+  const {c}=await guard(req);await linkById(pool,uuid.parse(req.params.linkId),c.id);
+  throw new AssetError(410,'Meet & Play is now a public monthly event');
  }));
 }
