@@ -23,7 +23,7 @@ export const moduleRegistry = [
  ['research','Onderzoek','Research','2.2'],['crafting','Productie','Crafting','2.2']
 ] as const;
 
-export const VERSION='0.11.0';
+export const VERSION='0.11.1';
 export type CharacterStatus='active'|'retired'|'deceased';
 export type Rating={name:string;value:number};
 export type Sheet={health:number;maxHealth:number;strain:number;maxStrain:number;attributes:Rating[];skills:Rating[];notes:string};

@@ -1,4 +1,8 @@
 # Changelog
+## 0.11.1
+- Rename the corporate antagonist to Petrovski Industrial across original lore, the AI GM and bundled ship catalog.
+- Migration 014 updates existing faction names and the unmodified Drift Consortium description without deleting campaign data.
+
 ## 0.11.0
 - Galactic World: persistent planetary maps, terrain, fog, token movement, NPC contacts, site quests and one-time rewards.
 - d20 combat attacks, checks, initiative and rule-based automatic enemy turns.

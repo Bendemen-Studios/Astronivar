@@ -1,8 +1,12 @@
-# Living Galaxy — Campaign Command v0.11.0
+# Living Galaxy — Campaign Command v0.11.1
 
 Een zelfstandige Nederlandse/Engelse webapp voor een permanente tabletop
 space-opera-campagne, ontworpen voor zelfhosting. Compatibel met elke eigen
 campagnetijdlijn; officiële spelregels blijven extern. Een oorspronkelijk sciencefiction-universum met eigen facties, locaties en catalogus.
+
+## v0.11.1 — Petrovski Industrial
+
+The main corporate antagonist is now Petrovski Industrial. Existing standard faction names and unmodified Drift Consortium descriptions are updated by migration 014. Historical story records and custom assets remain intact.
 
 ## v0.11.0 — Galactic World
 
@@ -57,7 +61,7 @@ the integration smoke suite (creates persistent test records).
 
 - Original universe: The Network Age (342 AC), Veyra Station, six starter
   factions, an original atlas and 44 equipment/vehicle/ship templates.
-- The United Space Network (USN) is the dominant corporate antagonist.
+- Petrovski Industrial is the dominant corporate antagonist.
   Galax Rebellion resists its relay monopoly; the Meridian Compact, Aster
   Research Collective, Drift Consortium and Hearthward Union are independent
   factions. New campaigns receive these editable faction entries.

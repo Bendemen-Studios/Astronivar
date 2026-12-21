@@ -10,6 +10,11 @@ test('catalog completeness within bundled snapshot and unique IDs',()=>{
  assert.equal(catalog.filter(x=>x.kind==='item').length,24);
  assert.equal(new Set(catalog.map(x=>x.id)).size,catalog.length);
 });
+test('Petrovski Industrial ship designations retain catalog identifiers',()=>{
+ assert.equal(catalog.find(x=>x.id==='lg-ship-5')?.model,'PI B-90');
+ assert.equal(catalog.find(x=>x.id==='lg-ship-6')?.model,'PI R-6');
+ assert.ok(catalog.every(x=>!x.model.startsWith('USN ')));
+});
 test('all catalog entries fit existing asset validation',()=>{
  for(const x of catalog){
   if(x.kind==='item')assert.ok(itemSchema.safeParse({name:x.name,category:x.category,description:'',quantity:1,equipped:0,unitValue:0}).success,x.name);

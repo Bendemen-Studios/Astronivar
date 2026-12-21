@@ -23,7 +23,8 @@ test('encounters need shared continuity, exact era/date and agreed location',()=
  assert.ok(timelineMatch(a,b));assert.ok(meetingPlayable(a,b,a));assert.ok(!timelineMatch(a,{...b,date:'343 AC'}));assert.ok(!timelineMatch(a,{...b,era:'Other'}));assert.ok(!timelineMatch(a,{...b,continuity:'Alternate'}));assert.ok(!locationMatch(a,{...b,location:'Nexara'}));assert.ok(!meetingPlayable(a,{...b,location:'Nexara'},a));assert.match(meetingSuggestion(a,{...b,location:'Nexara'}),/travel/i);
 });
 test('all original faction presets are valid and visible',()=>{
- assert.equal(universe.factions.length,6);assert.ok(universe.factions.some(f=>f.name==='Galax Rebellion'));assert.ok(universe.factions.some(f=>f.name.includes('USN')));
+ assert.equal(universe.factions.length,6);assert.ok(universe.factions.some(f=>f.name==='Galax Rebellion'));assert.ok(universe.factions.some(f=>f.name==='Petrovski Industrial'&&f.affiliation==='Antagonist'));
+ assert.match(universe.premise,/Petrovski Industrial/);assert.doesNotMatch(JSON.stringify(universe),/United Space Network|\bUSN\b/);
  for(const f of universe.factions)assert.ok(storySchema.safeParse({...newStory(),...f,visible:true,status:'active'}).success);
 });
 
