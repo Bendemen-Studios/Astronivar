@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0
+- Personage- en campagnerekeningen, credits uitgeven, uitgaven en overboekingen.
+- Transactielogboeken met saldi, idempotente aanvraag-ID’s, voorkoming van roodstand.
+- Privé-inventaris en gedeelde opslag, uitgifte, verbruik, uitrusting en gedeeltelijke overdracht.
+- Inventarishistorie en revisiecontrole.
+- Migratie 003 registreert bestaande kas-saldi en voegt vier tabellen toe.
+
 ## 0.2.2
 - Fysieke Star Wars-worpen registreren met symbooltellers, Force-only en lege resultaten.
 - Fysieke standaarddobbelstenen invoeren met validatie per oog en formule.

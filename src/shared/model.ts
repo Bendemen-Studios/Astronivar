@@ -22,7 +22,7 @@ export const moduleRegistry = [
  ['legacy','Nalatenschap','Legacy','3.0']
 ] as const;
 
-export const VERSION='0.2.2';
+export const VERSION='0.3.0';
 export type CharacterStatus='active'|'retired'|'deceased';
 export type Rating={name:string;value:number};
 export type Sheet={health:number;maxHealth:number;strain:number;maxStrain:number;attributes:Rating[];skills:Rating[];notes:string};
@@ -46,3 +46,15 @@ export type NumericResult=DiceResult & {kind:'numeric'};
 export type RollSource='digital'|'manual';
 export type RollRecord=(NumericResult|NarrativeResult) & {source:RollSource;id:string;actor:string;characterName:string|null;formula:string;note:string;visibility:'public'|'gm';createdAt:string};
 export type RollPage={items:RollRecord[];nextBefore:string|null};
+
+export const MAX_CREDITS=999999999999;
+export const MAX_ITEMS=1000000;
+export type StoreRef=string;
+export type AssetStore={id:StoreRef;name:string;status:CharacterStatus|'shared';balance:number;canSpend:boolean;canReceive:boolean};
+export type CreditKind='opening'|'deposit'|'expense'|'transfer';
+export type CreditTransaction={id:string;kind:CreditKind;fromRef:string|null;toRef:string|null;fromName:string|null;toName:string|null;amount:number;fromBalance:number|null;toBalance:number|null;note:string;actor:string;createdAt:string};
+export type BankData={accounts:AssetStore[];transactions:CreditTransaction[];nextBefore:string|null};
+export type ItemDraft={name:string;category:string;description:string;quantity:number;equipped:number;unitValue:number};
+export type InventoryItem=ItemDraft & {id:string;storeRef:string;revision:number};
+export type InventoryEvent={id:string;action:'grant'|'adjust'|'consume'|'equip'|'transfer';itemName:string;quantity:number;fromRef:string|null;toRef:string|null;actor:string;createdAt:string;details:Record<string,unknown>};
+export type InventoryData={stores:AssetStore[];items:InventoryItem[];events:InventoryEvent[];nextBefore:string|null};

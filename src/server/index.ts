@@ -12,6 +12,8 @@ import {getToken,hashPassword,newToken,tokenHash,verifyPassword} from './securit
 import {VERSION,type User,type Campaign,type Role,canManage,canManageMembers} from '../shared/model.js';
 
 import {registerRpgRoutes} from './rpg-routes.js';
+import {registerAssetRoutes} from './asset-routes.js';
+import {AssetError} from './asset-rules.js';
 
 const app=express(), server=createServer(app);
 const origin=process.env.APP_ORIGIN||'http://localhost:3000';
@@ -78,7 +80,7 @@ app.get('/api/campaigns',route(async(req,res)=>{const u=await requireUser(req);c
 async function event(id:string,u:User,message:string,priv=false){await query('INSERT INTO campaign_events(id,campaign_id,actor_id,message,private_to_gm) VALUES (?,?,?,?,?)',[randomUUID(),id,u.id,message,priv]);}
 app.post('/api/campaigns',route(async(req,res)=>{
  const u=await requireAdmin(req),b=campaignSchema.parse(req.body),id=randomUUID(),conn=await pool.getConnection();
- try{await conn.beginTransaction();await conn.query('INSERT INTO campaigns(id,name,description,era,galaxy_date,location,chapter,treasury,created_by) VALUES (?,?,?,?,?,?,?,?,?)',[id,b.name,b.description,b.era,b.galaxyDate,b.location,b.chapter,b.treasury,u.id]);await conn.query('INSERT INTO campaign_members VALUES (?,?,?)',[id,u.id,'gm']);await conn.query('INSERT INTO campaign_events(id,campaign_id,actor_id,message) VALUES (?,?,?,?)',[randomUUID(),id,u.id,'Campaign created']);await conn.commit();}catch(e){await conn.rollback();throw e;}finally{conn.release();}
+ try{await conn.beginTransaction();await conn.query('INSERT INTO campaigns(id,name,description,era,galaxy_date,location,chapter,treasury,created_by) VALUES (?,?,?,?,?,?,?,?,?)',[id,b.name,b.description,b.era,b.galaxyDate,b.location,b.chapter,b.treasury,u.id]);await conn.query('INSERT INTO campaign_members VALUES (?,?,?)',[id,u.id,'gm']);if(b.treasury>0)await conn.query("INSERT INTO credit_transactions(campaign_id,request_id,actor_id,kind,to_ref,to_name,amount,to_balance,note) VALUES (?,?,?,'opening','treasury','Campaign treasury',?,?,'Opening balance')",[id,id,u.id,b.treasury,b.treasury]);await conn.query('INSERT INTO campaign_events(id,campaign_id,actor_id,message) VALUES (?,?,?,?)',[randomUUID(),id,u.id,'Campaign created']);await conn.commit();}catch(e){await conn.rollback();throw e;}finally{conn.release();}
  res.status(201).json(await campaign(u,id));
 }));
 app.get('/api/campaigns/:id',route(async(req,res)=>{
@@ -90,7 +92,7 @@ app.get('/api/campaigns/:id',route(async(req,res)=>{
 }));
 app.patch('/api/campaigns/:id',route(async(req,res)=>{
  const u=await requireUser(req),c=await campaign(u,req.params.id);ensure(canManage(c.role));const b=campaignSchema.parse(req.body);
- await query('UPDATE campaigns SET name=?,description=?,era=?,galaxy_date=?,location=?,chapter=?,treasury=? WHERE id=?',[b.name,b.description,b.era,b.galaxyDate,b.location,b.chapter,b.treasury,c.id]);
+ await query('UPDATE campaigns SET name=?,description=?,era=?,galaxy_date=?,location=?,chapter=? WHERE id=?',[b.name,b.description,b.era,b.galaxyDate,b.location,b.chapter,c.id]);
  await event(c.id,u,'Campaign settings updated');await notify(c.id);res.json(await campaign(u,c.id));
 }));
 app.post('/api/campaigns/:id/events',route(async(req,res)=>{
@@ -116,11 +118,12 @@ io.use(async(socket,next)=>{try{const u=await auth(socket.handshake.headers.cook
 io.on('connection',socket=>{socket.on('watch',async(id:unknown)=>{try{if(typeof id!=='string')return;const u=await auth(socket.handshake.headers.cookie);if(!u)return socket.disconnect();await campaign(u,id);for(const r of socket.rooms)if(r!==socket.id)await socket.leave(r);await socket.join('campaign:'+id);}catch{socket.emit('access-lost');}});});
 async function notify(id:string,privateToGm=false,ownerId?:string|null){const sockets=await io.in('campaign:'+id).fetchSockets();for(const s of sockets){try{const u=await auth(s.handshake.headers.cookie);if(!u)throw Error();const c=await campaign(u,id);if(!privateToGm||canManage(c.role)||u.id===ownerId)s.emit('campaign-changed',id);}catch{s.emit('access-lost');await s.leave('campaign:'+id);}}}
 registerRpgRoutes(app,{requireUser,campaign,notify,fail:(status,message)=>{throw new HttpError(status,message);}});
+registerAssetRoutes(app,{requireUser,campaign,notify,fail:(status,message)=>{throw new HttpError(status,message);}});
 app.use('/api',(_req,res)=>{res.status(404).json({error:'Not found'});});
 app.use(express.static(resolve('dist/client')));
 app.get('*',(_req,res)=>res.sendFile(resolve('dist/client/index.html')));
 app.use((err:any,_req:Request,res:Response,_next:NextFunction)=>{
- if(err instanceof HttpError){res.status(err.status).json({error:err.message});return;}
+ if(err instanceof HttpError||err instanceof AssetError){res.status(err.status).json({error:err.message});return;}
  if(err instanceof ZodError){res.status(400).json({error:err.issues.map(i=>i.path.join('.')+': '+i.message).join('; ')});return;}
  if(err.code==='ER_DUP_ENTRY'){res.status(409).json({error:'Email already exists'});return;}
  if(err.status===400){res.status(400).json({error:'Invalid request'});return;}

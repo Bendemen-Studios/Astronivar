@@ -1,4 +1,4 @@
-# Living Galaxy — Campaign Command v0.2.2
+# Living Galaxy — Campaign Command v0.3.0
 
 Een zelfstandige Nederlandse/Engelse webapp voor een permanente tabletop
 space-opera-campagne, ontworpen voor zelfhosting. Compatibel met elke eigen
@@ -81,6 +81,9 @@ De optionele compose-file kan een lokale database starten:
 | Dobbelstenen gooien | Ja | Ja | Ja | Ja | Nee |
 | Openbare worpen bekijken | Ja | Ja | Ja | Ja | Ja |
 | Alle GM-worpen bekijken | Ja | Ja | Ja | Nee** | Nee** |
+| Credits/items uitgeven en gezamenlijke voorraad beheren | Ja | Ja | Ja | Nee | Nee |
+| Eigen actieve rekening en inventaris gebruiken | Ja | Ja | Ja | Ja | Nee |
+| Gezamenlijke kas en opslag bekijken | Ja | Ja | Ja | Ja | Ja |
 | GM aanstellen | Ja | Nee | Nee | Nee | Nee |
 
 *GM mag geen andere GM of administrator wijzigen/verwijderen.
@@ -157,6 +160,58 @@ afzonderlijke dobbelsteenvlakken. Beide invoermethoden behouden de
 bestaande zichtbaarheid, personagekoppeling en campagnegrenzen.
 Geen nieuwe databasemigratie vereist voor v0.2.2.
 
+### Inventaris en bankieren (v0.3.0)
+
+**Bankieren:** elk personage heeft een eigen creditsrekening die op nul begint.
+Bestaande campagnecredits worden behouden en als beginsaldo geregistreerd.
+De gedeelde campagnekas blijft zichtbaar voor alle campagneleden; alleen de
+GM kan daaruit betalen. De GM kan credits uitgeven, uitgaven registreren en
+tussen alle rekeningen overboeken, inclusief NPC's en gearchiveerde personages.
+Spelers kunnen vanaf hun eigen actieve personage een uitgave registreren of
+naar een ander eigen personage/de campagnekas overboeken. Zij kunnen niet
+zelf credits uitgeven of de rekening van een ander beheren. De GM bemiddelt
+bij betalingen tussen verschillende spelers.
+
+Alle bedragen zijn gehele credits. De server voorkomt roodstand en een saldo
+boven 999.999.999.999 credits. Overboekingen, saldo's en transactielogboeken
+worden in één MariaDB-transactie verwerkt met een campagne-rijvergrendeling.
+Een uniek aanvraag-ID voorkomt dubbel afboeken bij het herhalen van dezelfde
+aanvraag. De historie toont bedragen, rekeningnamen, zichtbare saldi na
+transactie, reden, actor en tijd. De oude campagne-instelling is alleen-lezen
+voor de kas; alle wijzigingen lopen nu via Bankieren.
+
+**Inventaris:** de GM geeft items uit aan personages/NPC's of de gedeelde
+opslag. Elk item heeft een naam, categorie, beschrijving, aantal, uitgerust
+aantal en waarde per stuk. Spelers kunnen eigen actieve inventaris gebruiken,
+verbruiken, uitrusten en gedeeltelijk overdragen naar eigen actieve personages
+of gezamenlijke opslag. Alleen GM's kunnen voorraad en itemgegevens aanpassen,
+items uit de gezamenlijke opslag halen of naar andere spelers overdragen.
+Lege stapels blijven bewaard en zijn zichtbaar via de filter.
+De wijzigingsgeschiedenis legt uitgiftes, aanpassingen, gebruik, uitrusting en
+overdrachten vast, inclusief snapshots. Revisienummers voorkomen verouderde
+bewerkingen. Andere spelers kunnen geen privé-items of privé-saldi lezen.
+
+De waarde per item is nog informatief: er is geen automatische aankoop,
+verkoop of marktsimulatie. De munt is fictieve RPG-valuta.
+
+### Update vanaf v0.2.x
+
+Stop de server, maak eerst een databaseback-up en behoud .env. Werk de
+broncode bij, installeer/build en start opnieuw:
+
+```bash
+git pull --ff-only
+npm ci --include=dev
+npm run build
+npm start
+```
+
+Migratie 003 maakt vier nieuwe tabellen aan en registreert bestaande
+campagnekas-saldi als openingsboekingen. Eerdere tabellen en hun data
+blijven intact. Er worden geen automatische 500 startcredits per personage
+uitgegeven; de GM kan deze toekennen of boeken via de campagnekas.
+Controleer de integratietest eerst in een aparte MariaDB-testdatabase.
+
 ### Update vanaf v0.1
 
 Stop de server, maak eerst een databasebackup en behoud het bestaande
@@ -169,8 +224,8 @@ npm run build
 npm start
 ```
 
-De nieuwe migratie `002_characters_dice.sql` voegt uitsluitend twee nieuwe
-tabellen toe. De eerdere v0.1-migratie wordt niet gewijzigd of opnieuw toegepast.
+Migraties 002 en 003 voegen nieuwe tabellen toe en boeken de bestaande
+campagnekas als beginsaldo. Migratie 001 wordt niet gewijzigd of opnieuw toegepast.
 Gebruik bij voorkeur een aparte testdatabase om de update te verifiëren.
 
 
@@ -211,12 +266,12 @@ voer hem nooit uit op de productiedatabase.
   tests/smoke.mjs (met een aparte testdatabase, niet productie).
 
 De modulelijst is een roadmap, niet een verzameling werkende modules.
-v0.2 personages en dobbelstenen (beschikbaar); v0.3 inventaris en bankieren; v0.4 kaart
+v0.2 personages en dobbelstenen (beschikbaar); v0.3 inventaris en bankieren (beschikbaar); v0.4 kaart
 en schepen; v0.5 missies, facties en reputatie; v0.6 economie en handel;
 v0.7 bedrijven en personeel; v0.8 uitgebreide wereldtijdlijn en nieuws;
 v0.9 huisregels, GM-tools en back-ups; v2.x stations, kolonies, vloot,
 politiek, oorlog, onderzoek en crafting; v3.0 nalatenschap.
-De campagnekas is voorlopig handmatig beheer, geen transactiesysteem.
+De campagnekas en personages gebruiken een credits-transactielogboek; de markt en automatische aankopen volgen later.
 Het log toont de laatste 50 toegestane items; de volledige geschiedenis
 blijft in de database. Geen automatische tijdlijnsimulatie, PWA/offline
-of volledige automatische backup in v0.2.
+of volledige automatische backup in v0.3.

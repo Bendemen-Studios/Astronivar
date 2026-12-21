@@ -1,5 +1,6 @@
 // Run only against an isolated test instance: creates persistent test records.
 import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
 const origin=process.env.TEST_ORIGIN||'http://localhost:3000';
 const email=process.env.ADMIN_EMAIL, password=process.env.ADMIN_PASSWORD;
 if(!email||!password)throw Error('Provide ADMIN_EMAIL and ADMIN_PASSWORD for test instance');
@@ -62,6 +63,38 @@ const secret=await req(path+'/rolls','POST',{formula:'d20',visibility:'gm',note:
 assert.equal(secret.status,201);
 assert.equal((await req(path+'/rolls','GET',undefined,player.cookie)).data.items.some(x=>x.id===secret.data.id),false);
 assert.equal((await req(path+'/rolls','GET',undefined,a.cookie)).data.items.some(x=>x.id===secret.data.id),true);
+const requestId=randomUUID(),grant={kind:'transfer',from:'treasury',to:pc.data.id,amount:500,note:'Initial credits',requestId};
+assert.equal((await req(path+'/bank','POST',grant,a.cookie)).status,201);
+assert.equal((await req(path+'/bank','POST',grant,a.cookie)).status,200);
+assert.equal((await req(path+'/bank','POST',{...grant,amount:501},a.cookie)).status,409);
+let bank=(await req(path+'/bank','GET',undefined,player.cookie)).data;
+assert.equal(bank.accounts.find(x=>x.id===pc.data.id).balance,500);
+assert.equal(bank.accounts.find(x=>x.id==='treasury').balance,4500);
+assert.ok(!bank.accounts.some(x=>x.id===npc.data.id));
+assert.equal((await req(path+'/bank','POST',{kind:'deposit',to:pc.data.id,amount:50,note:'Unauthorized',requestId:randomUUID()},player.cookie)).status,403);
+assert.equal((await req(path+'/bank','POST',{kind:'expense',from:'treasury',amount:20,note:'Unauthorized',requestId:randomUUID()},player.cookie)).status,403);
+assert.equal((await req(path+'/bank','POST',{kind:'expense',from:pc.data.id,amount:501,note:'Too much',requestId:randomUUID()},player.cookie)).status,400);
+const spend=()=>req(path+'/bank','POST',{kind:'expense',from:pc.data.id,amount:350,note:'Concurrent spend',requestId:randomUUID()},player.cookie);
+const spending=await Promise.all([spend(),spend()]);
+assert.deepEqual(spending.map(x=>x.status).sort(),[201,400]);
+assert.equal((await req(path+'/bank','GET',undefined,player.cookie)).data.accounts.find(x=>x.id===pc.data.id).balance,150);
+assert.equal((await req(path,'PATCH',{...body,treasury:999999},a.cookie)).data.treasury,4500);
+const gear={name:'Medkit',category:'Supplies',description:'Test item',quantity:4,equipped:1,unitValue:25};
+assert.equal((await req(path+'/inventory','POST',{store:pc.data.id,item:gear},player.cookie)).status,403);
+const item=await req(path+'/inventory','POST',{store:pc.data.id,item:gear},a.cookie);assert.equal(item.status,201);
+const itemPath=path+'/inventory/'+item.data.id+'/action';
+assert.equal((await req(itemPath,'POST',{action:'consume',amount:5,revision:1},player.cookie)).status,400);
+assert.equal((await req(itemPath,'POST',{action:'transfer',amount:2,revision:1,to:'treasury'},player.cookie)).status,200);
+assert.equal((await req(itemPath,'POST',{action:'consume',amount:1,revision:1},player.cookie)).status,409);
+const inv=(await req(path+'/inventory','GET',undefined,player.cookie)).data;
+assert.equal(inv.items.find(x=>x.id===item.data.id).quantity,2);
+assert.equal(inv.items.find(x=>x.storeRef==='treasury'&&x.name==='Medkit').quantity,2);
+assert.ok(inv.events.some(x=>x.action==='transfer'));
+const secretItem=await req(path+'/inventory','POST',{store:npc.data.id,item:gear},a.cookie);
+assert.equal(secretItem.status,201);
+assert.ok(!(await req(path+'/inventory','GET',undefined,player.cookie)).data.items.some(x=>x.id===secretItem.data.id));
+assert.equal((await req(path+'/inventory/'+secretItem.data.id+'/action','POST',{action:'consume',amount:1,revision:1},player.cookie)).status,403);
+
 assert.equal((await req(path+'/members','PUT',{email:addr,role:'spectator'},a.cookie)).status,200);
 assert.equal((await req(path+'/characters','GET',undefined,player.cookie)).data.length,0);
 assert.equal((await req(path+'/rolls','POST',{formula:'d6'},player.cookie)).status,403);
