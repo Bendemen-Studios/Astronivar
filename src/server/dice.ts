@@ -19,3 +19,16 @@ export function rollDice(expression:string,random:(min:number,max:number)=>numbe
  for(const {sides,amount,sign} of plan)groups.push({sides,sign,values:Array.from({length:amount},()=>random(1,sides+1))});
  return {groups,modifier,total:groups.reduce((sum,g)=>sum+g.sign*g.values.reduce((a,b)=>a+b,0),modifier)};
 }
+
+// Physical dice are entered in formula order. Never generate replacement values.
+export function recordNumeric(expression:string,values:readonly number[]):DiceResult{
+ if(!Array.isArray(values)||values.length<1||values.length>50)throw new DiceError('Enter 1 to 50 physical die results');
+ let index=0;
+ const result=rollDice(expression,(min,max)=>{
+  const value=values[index++];
+  if(!Number.isInteger(value)||value<min||value>=max)throw new DiceError('Physical die result is missing or out of range');
+  return value;
+ });
+ if(index!==values.length)throw new DiceError('Too many physical die results');
+ return result;
+}

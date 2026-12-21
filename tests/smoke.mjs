@@ -44,6 +44,15 @@ assert.equal(narrative.status,201);assert.equal(narrative.data.kind,'narrative')
 const history=await req(path+'/rolls','GET',undefined,player.cookie);
 assert.equal(history.data.items.find(x=>x.id===narrative.data.id).kind,'narrative');
 assert.equal(history.data.items.find(x=>x.id===rolled.data.id).kind,'numeric');
+const manual=await req(path+'/rolls','POST',{kind:'narrative',source:'manual',counts:{success:3,failure:1,threat:1},visibility:'public'},player.cookie);
+assert.equal(manual.status,201);assert.equal(manual.data.source,'manual');assert.equal(manual.data.netSuccess,2);assert.equal(manual.data.netAdvantage,-1);
+const physical=await req(path+'/rolls','POST',{kind:'numeric',source:'manual',formula:'2d6+1',values:[3,5],visibility:'gm'},player.cookie);
+assert.equal(physical.status,201);assert.equal(physical.data.total,9);
+assert.equal((await req(path+'/rolls','POST',{kind:'numeric',source:'manual',formula:'2d6',values:[8,3]},player.cookie)).status,400);
+const refreshed=await req(path+'/rolls','GET',undefined,player.cookie);
+assert.equal(refreshed.data.items.find(x=>x.id===manual.data.id).source,'manual');
+assert.equal(refreshed.data.items.find(x=>x.id===physical.data.id).source,'manual');
+assert.equal(refreshed.data.items.find(x=>x.id===rolled.data.id).source,'digital');
 assert.equal((await req(path+'/rolls','POST',{kind:'narrative',pool:{ability:30,force:21}},player.cookie)).status,400);
 const hiddenNarrative=await req(path+'/rolls','POST',{kind:'narrative',pool:{force:1},visibility:'gm'},a.cookie);
 assert.equal(hiddenNarrative.status,201);

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.2
+- Fysieke Star Wars-worpen registreren met symbooltellers, Force-only en lege resultaten.
+- Fysieke standaarddobbelstenen invoeren met validatie per oog en formule.
+- Onderscheid digitaal/handmatig in de geschiedenis; geen migratie nodig.
+
 ## 0.2.1
 - Zeven narratieve Star Wars RPG-dobbeltypen met aparte pool en standaarddobbelstenen als tweede modus.
 - Automatische netto-uitkomst en afzonderlijke Triumph, Despair, Light en Dark Side.

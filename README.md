@@ -1,4 +1,4 @@
-# Living Galaxy — Campaign Command v0.2.1
+# Living Galaxy — Campaign Command v0.2.2
 
 Een zelfstandige Nederlandse/Engelse webapp voor een permanente tabletop
 space-opera-campagne, ontworpen voor zelfhosting. Compatibel met elke eigen
@@ -137,6 +137,25 @@ symboolafbeeldingen of overgenomen regelboektekst. De applicatie is een
 campagne-assistent: automatische toepassing van talenten, gevechten,
 Destiny Point-economie, Force-krachten en XP-kosten is nog niet aanwezig.
 
+
+### Fysieke worpen invoeren (v0.2.2)
+
+Kies in Dobbelstenen eerst Star Wars RPG of Gewone dobbelstenen, daarna
+**Fysiek gegooid**. Tel bij Star Wars alle symbolen vóór annulering en
+voer ze in (Triumph en Despair uitsluitend bij hun eigen teller).
+Bij een Force-only worp vink je Alleen Force-dobbelstenen aan.
+Een volledig lege worp kan na bevestiging ook worden opgeslagen.
+De server berekent netto resultaten op basis van de invoer; er wordt
+geen extra digitale worp uitgevoerd. Voor gewone dobbelstenen vul je
+een formule en alle daadwerkelijk gegooide ogen in formulevolgorde in.
+Bijvoorbeeld `2d6+1d8-2` met `3,5,2` levert 8 op.
+
+Handmatig ingevoerde worpen worden herkenbaar gelabeld in de historie;
+ze worden niet als willekeurig gegenereerde serverworpen gepresenteerd.
+Fysieke Star Wars-worpen bewaren de ingevoerde symbooltotalen, niet de
+afzonderlijke dobbelsteenvlakken. Beide invoermethoden behouden de
+bestaande zichtbaarheid, personagekoppeling en campagnegrenzen.
+Geen nieuwe databasemigratie vereist voor v0.2.2.
 
 ### Update vanaf v0.1
 
