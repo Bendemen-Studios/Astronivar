@@ -1,4 +1,4 @@
-# Living Galaxy — Campaign Command v0.1.0
+# Living Galaxy — Campaign Command v0.2.0
 
 Een zelfstandige Nederlandse/Engelse webapp voor een permanente tabletop
 space-opera-campagne, ontworpen voor zelfhosting. Compatibel met elke eigen
@@ -17,6 +17,11 @@ niet verbonden aan een uitgever. Geen gekopieerde regelboekteksten of artwork.
 - Scrypt-wachtwoordhashes, gehashte sessietokens, HttpOnly/SameSite-cookies,
   origin-controle, begrensde loginpogingen, SQL-parameters en server-side RBAC.
 - Genummerde database-migraties; modulaire uitbreidingsregistratie.
+- **Nieuw:** meerdere personages per speler, NPC's, eigenaarschap, achtergrond,
+  zelfgekozen eigenschappen en vaardigheden, gezondheid, belasting, XP en status.
+- **Nieuw:** server-side dobbelstenen (d2/d4/d6/d8/d10/d12/d20/d100), samengestelde
+  formules, individuele resultaten, openbare en GM-worpen, optionele koppeling
+  aan een actief personage en bewaarde, gepagineerde worpgeschiedenis.
 
 ## Installatie
 
@@ -70,12 +75,61 @@ De optionele compose-file kan een lokale database starten:
 | Campagne wijzigen / log schrijven | Ja | Ja | Ja | Nee | Nee |
 | GM-only log lezen | Ja | Ja | Ja | Nee | Nee |
 | Deelnemers beheren | Ja | Ja* | Nee | Nee | Nee |
+| Eigen actieve personages maken/bewerken | Ja | Ja | Ja | Ja | Nee |
+| Alle personages en NPC's beheren | Ja | Ja | Ja | Nee | Nee |
+| XP, eigendom en status wijzigen | Ja | Ja | Ja | Nee | Nee |
+| Dobbelstenen gooien | Ja | Ja | Ja | Ja | Nee |
+| Openbare worpen bekijken | Ja | Ja | Ja | Ja | Ja |
+| Alle GM-worpen bekijken | Ja | Ja | Ja | Nee** | Nee** |
 | GM aanstellen | Ja | Nee | Nee | Nee | Nee |
 
-*GM mag geen andere GM of administrator wijzigen/verwijderen. Speler en
-toeschouwer zijn in v0.1 beide read-only; eigen personages volgen in v0.2.
+*GM mag geen andere GM of administrator wijzigen/verwijderen.
+**Gebruikers kunnen hun eigen GM-worpen terugzien; andere privéworpen blijven
+bij de GM's. Toeschouwers kunnen geen nieuwe worpen doen.
 Administrator is een globale rol en kan in deze versie niet via de UI
 aan anderen worden verleend.
+
+## Personages en dobbelstenen (v0.2)
+
+Gebruik Personages om een blad aan te maken. Een speler ziet uitsluitend
+eigen personages; GM's zien alle bladen in de campagne. Een GM kan een
+personage aan een deelnemer koppelen of als NPC zonder eigenaar bewaren.
+De GM beheert totaal verdiende XP, beschikbare XP en de status. Spelers
+kunnen hun eigen actieve blad, notities en waarden aanpassen. Gepensioneerde
+of overleden personages worden bewaard en zijn alleen door een GM te wijzigen.
+Een revisienummer voorkomt dat gelijktijdige bewerkingen elkaar overschrijven.
+De standaardwaarden 10 gezondheid, 10 maximale belasting en 0 XP zijn
+voorstellen, geen officiële Star Wars-spelregels.
+
+Gebruik Dobbelstenen en vul bijv. `2d6+1d8-2` in. Ondersteund:
+d2, d4, d6, d8, d10, d12, d20, d100; maximaal 50 dobbelstenen per worp
+en maximaal 20 termen. De server genereert willekeurige uitkomsten en
+slaat de individuele ogen, modifier, totaal, actor en tijd op.
+Kies openbaar of "Jij en de GM". De historie toont 50 worpen per pagina.
+Een nieuwe live-worp ververst de eerste pagina; eerdere worpen blijven
+bewaard en kunnen opnieuw geladen worden. Rollen en campagnetoegang
+worden op elke API-aanroep gecontroleerd.
+
+Het systeem is onafhankelijk van officiële regelboeken: er is geen
+geautomatiseerde interpretatie van speciale verhaaldobbelstenen,
+talenten, gevechten of XP-kosten. Vul je eigen regels handmatig in.
+
+### Update vanaf v0.1
+
+Stop de server, maak eerst een databasebackup en behoud het bestaande
+.env-bestand en de MariaDB-database:
+
+```bash
+git pull --ff-only
+npm ci --include=dev
+npm run build
+npm start
+```
+
+De nieuwe migratie `002_characters_dice.sql` voegt uitsluitend twee nieuwe
+tabellen toe. De eerdere v0.1-migratie wordt niet gewijzigd of opnieuw toegepast.
+Gebruik bij voorkeur een aparte testdatabase om de update te verifiëren.
+
 
 ## Back-up en updates
 
@@ -99,6 +153,10 @@ Voor Vite hot reload: verander APP_ORIGIN tijdelijk naar
 http://localhost:5173, zet COOKIE_SECURE=false, start `npm run dev`
 en in een tweede terminal `npm run client`. Backend PORT=3000.
 API-health: GET /api/health (controleert database).
+Voor de integratietest: start een aparte testserver met een lege testdatabase,
+zet ADMIN_EMAIL, ADMIN_PASSWORD en eventueel TEST_ORIGIN in de omgeving, en
+voer `node tests/smoke.mjs` uit. Deze test maakt permanente testrecords aan;
+voer hem nooit uit op de productiedatabase.
 
 ## Architectuur en roadmap
 
@@ -106,11 +164,11 @@ API-health: GET /api/health (controleert database).
 - src/server: HTTP API, sessiebeheer, realtime events, database/migraties.
 - src/client: React UI, taalvoorkeur, realtime dashboard.
 - migrations: geordende SQL-bestanden. Nieuwe versies voegen migraties toe.
-- tests: password/session- en rollenunit-tests; integration smoke-test in
+- tests: password/session-, rollen-, character- en dice-unit-tests; integration smoke-test in
   tests/smoke.mjs (met een aparte testdatabase, niet productie).
 
 De modulelijst is een roadmap, niet een verzameling werkende modules.
-v0.2 personages en dobbelstenen; v0.3 inventaris en bankieren; v0.4 kaart
+v0.2 personages en dobbelstenen (beschikbaar); v0.3 inventaris en bankieren; v0.4 kaart
 en schepen; v0.5 missies, facties en reputatie; v0.6 economie en handel;
 v0.7 bedrijven en personeel; v0.8 uitgebreide wereldtijdlijn en nieuws;
 v0.9 huisregels, GM-tools en back-ups; v2.x stations, kolonies, vloot,
@@ -118,4 +176,4 @@ politiek, oorlog, onderzoek en crafting; v3.0 nalatenschap.
 De campagnekas is voorlopig handmatig beheer, geen transactiesysteem.
 Het log toont de laatste 50 toegestane items; de volledige geschiedenis
 blijft in de database. Geen automatische tijdlijnsimulatie, PWA/offline
-of volledige automatische backup in v0.1.
+of volledige automatische backup in v0.2.

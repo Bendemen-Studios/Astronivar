@@ -9,7 +9,9 @@ import {Server} from 'socket.io';
 import {z,ZodError} from 'zod';
 import {pool,migrate} from './db.js';
 import {getToken,hashPassword,newToken,tokenHash,verifyPassword} from './security.js';
-import {type User,type Campaign,type Role,canManage,canManageMembers} from '../shared/model.js';
+import {VERSION,type User,type Campaign,type Role,canManage,canManageMembers} from '../shared/model.js';
+
+import {registerRpgRoutes} from './rpg-routes.js';
 
 const app=express(), server=createServer(app);
 const origin=process.env.APP_ORIGIN||'http://localhost:3000';
@@ -51,7 +53,7 @@ const roleSchema=z.enum(['gm','assistant_gm','player','spectator']);
 const cookieOptions={httpOnly:true,secure,sameSite:'strict' as const,path:'/',maxAge:sessionMs};
 const loginLimiter=rateLimit({windowMs:15*60*1000,limit:30,standardHeaders:true,legacyHeaders:false,handler:(_req,res)=>{res.status(429).json({error:'Too many login attempts'});}});
 const fakeHash=await hashPassword(newToken());
-app.get('/api/health',route(async(_req,res)=>{await query('SELECT 1');res.json({ok:true,version:'0.1.0'});}));
+app.get('/api/health',route(async(_req,res)=>{await query('SELECT 1');res.json({ok:true,version:VERSION});}));
 app.post('/api/auth/login',loginLimiter,route(async(req,res)=>{
  const input=credentials.parse(req.body);
  const rows=await query('SELECT * FROM users WHERE email=?',[input.email]);
@@ -83,7 +85,8 @@ app.get('/api/campaigns/:id',route(async(req,res)=>{
  const u=await requireUser(req),c=await campaign(u,req.params.id);
  const members=await query('SELECT u.id,u.name,m.role FROM campaign_members m JOIN users u ON m.user_id=u.id WHERE m.campaign_id=? ORDER BY u.name',[c.id]);
  const rows=await query('SELECT e.id,e.message,u.name AS actor,e.private_to_gm,e.created_at FROM campaign_events e JOIN users u ON e.actor_id=u.id WHERE e.campaign_id=? AND (e.private_to_gm=FALSE OR ?=TRUE) ORDER BY e.created_at DESC,e.id DESC LIMIT 50',[c.id,canManage(c.role)]);
- res.json({campaign:c,members,events:rows.map((r:any)=>({id:r.id,message:r.message,actor:r.actor,privateToGm:!!r.private_to_gm,createdAt:r.created_at}))});
+ const counts=await query('SELECT COUNT(*) AS count FROM characters WHERE campaign_id=? AND status=\'active\' AND (?=TRUE OR (owner_id=? AND ?=TRUE))',[c.id,canManage(c.role),u.id,c.role==='player']);
+ res.json({campaign:c,members,characterCount:Number(counts[0].count),events:rows.map((r:any)=>({id:r.id,message:r.message,actor:r.actor,privateToGm:!!r.private_to_gm,createdAt:r.created_at}))});
 }));
 app.patch('/api/campaigns/:id',route(async(req,res)=>{
  const u=await requireUser(req),c=await campaign(u,req.params.id);ensure(canManage(c.role));const b=campaignSchema.parse(req.body);
@@ -111,7 +114,8 @@ app.delete('/api/campaigns/:id/members/:uid',route(async(req,res)=>{
 // Only non-sensitive invalidation messages; every data read is independently authorized.
 io.use(async(socket,next)=>{try{const u=await auth(socket.handshake.headers.cookie);if(!u)return next(new Error('Unauthorized'));next();}catch{next(new Error('Unavailable'));}});
 io.on('connection',socket=>{socket.on('watch',async(id:unknown)=>{try{if(typeof id!=='string')return;const u=await auth(socket.handshake.headers.cookie);if(!u)return socket.disconnect();await campaign(u,id);for(const r of socket.rooms)if(r!==socket.id)await socket.leave(r);await socket.join('campaign:'+id);}catch{socket.emit('access-lost');}});});
-async function notify(id:string,privateToGm=false){const sockets=await io.in('campaign:'+id).fetchSockets();for(const s of sockets){try{const u=await auth(s.handshake.headers.cookie);if(!u)throw Error();const c=await campaign(u,id);if(!privateToGm||canManage(c.role))s.emit('campaign-changed',id);}catch{s.emit('access-lost');await s.leave('campaign:'+id);}}}
+async function notify(id:string,privateToGm=false,ownerId?:string|null){const sockets=await io.in('campaign:'+id).fetchSockets();for(const s of sockets){try{const u=await auth(s.handshake.headers.cookie);if(!u)throw Error();const c=await campaign(u,id);if(!privateToGm||canManage(c.role)||u.id===ownerId)s.emit('campaign-changed',id);}catch{s.emit('access-lost');await s.leave('campaign:'+id);}}}
+registerRpgRoutes(app,{requireUser,campaign,notify,fail:(status,message)=>{throw new HttpError(status,message);}});
 app.use('/api',(_req,res)=>{res.status(404).json({error:'Not found'});});
 app.use(express.static(resolve('dist/client')));
 app.get('*',(_req,res)=>res.sendFile(resolve('dist/client/index.html')));

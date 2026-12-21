@@ -3,7 +3,7 @@ export type User = {id:string;email:string;name:string;isAdmin:boolean};
 export type Campaign = {id:string;name:string;description:string;era:string;galaxyDate:string;location:string;chapter:string;treasury:number;role:Role};
 export type Member = {id:string;name:string;role:Role};
 export type EventRecord = {id:string;message:string;actor:string;privateToGm:boolean;createdAt:string};
-export type Dashboard = {campaign:Campaign;members:Member[];events:EventRecord[]};
+export type Dashboard = {campaign:Campaign;members:Member[];events:EventRecord[];characterCount:number};
 export const canManage=(role:Role)=>['admin','gm','assistant_gm'].includes(role);
 export const canManageMembers=(role:Role)=>['admin','gm'].includes(role);
 export const moduleRegistry = [
@@ -21,3 +21,17 @@ export const moduleRegistry = [
  ['research','Onderzoek','Research','2.2'],['crafting','Productie','Crafting','2.2'],
  ['legacy','Nalatenschap','Legacy','3.0']
 ] as const;
+
+export const VERSION='0.2.0';
+export type CharacterStatus='active'|'retired'|'deceased';
+export type Rating={name:string;value:number};
+export type Sheet={health:number;maxHealth:number;strain:number;maxStrain:number;attributes:Rating[];skills:Rating[];notes:string};
+export type CharacterDraft={name:string;species:string;career:string;biography:string;sheet:Sheet;ownerId:string|null;status:CharacterStatus;xpTotal:number;xpAvailable:number};
+export type Character=CharacterDraft & {id:string;ownerName:string|null;revision:number;updatedAt:string};
+export const newSheet=():Sheet=>({health:10,maxHealth:10,strain:0,maxStrain:10,attributes:[],skills:[],notes:''});
+export const canPlay=(role:Role)=>role==='player'||canManage(role);
+export const canEditCharacter=(role:Role,userId:string,ownerId:string|null,status:CharacterStatus)=>canManage(role)||(role==='player'&&userId===ownerId&&status==='active');
+export type DieResult={sides:number;values:number[];sign:1|-1};
+export type DiceResult={groups:DieResult[];modifier:number;total:number};
+export type RollRecord=DiceResult & {id:string;actor:string;characterName:string|null;formula:string;note:string;visibility:'public'|'gm';createdAt:string};
+export type RollPage={items:RollRecord[];nextBefore:string|null};
