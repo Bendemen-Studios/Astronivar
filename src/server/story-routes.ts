@@ -1,12 +1,15 @@
+import {planState} from './plan-db.js';
 import type {Express,Request,Response,NextFunction} from 'express';
 import type {PoolConnection} from 'mariadb';
-import {randomUUID} from 'node:crypto';
+import {randomUUID,randomInt} from 'node:crypto';
 import {z} from 'zod';
 import {pool} from './db.js';
+import {projectWorld} from './world-rules.js';
+import type {WorldState} from '../shared/world.js';
 import {catalog,type CatalogEntry} from '../shared/catalog.js';
 import {canManage,canPlay,type Campaign,type User,type RollRecord,type NumericResult,type NarrativeResult,type RollSource} from '../shared/model.js';
 import type {StoryEntry,StoryKind,StoryDraft,BattleState,Encounter,SessionReport} from '../shared/story.js';
-import {storyKind,storySchema,revision,reportSchema,encounterSchema,battleAction,freeCell,inGrid,sameCell,moveDistance,advanceTurn,projectEncounter,publicStory,importSchema,catalogKey} from './story-rules.js';
+import {storyKind,storySchema,revision,reportSchema,encounterSchema,battleAction,attackResult,freeCell,inGrid,sameCell,moveDistance,advanceTurn,projectEncounter,publicStory,importSchema,catalogKey} from './story-rules.js';
 type Context={requireUser:(r:Request)=>Promise<User>;campaign:(u:User,id:string)=>Promise<Campaign>;notify:(id:string,privateToGm?:boolean)=>Promise<void>;fail:(status:number,message:string)=>never};
 const query=(sql:string,args:unknown[]=[])=>pool.query(sql,args);
 const route=(fn:(r:Request,s:Response)=>Promise<void>)=>(r:Request,s:Response,n:NextFunction)=>void fn(r,s).catch(n);
@@ -55,7 +58,7 @@ export function registerStoryRoutes(app:Express,ctx:Context){
   const rows=await query('SELECT id,name,owner_id FROM characters WHERE campaign_id=? AND status=\'active\' AND (?=TRUE OR (?=TRUE AND owner_id=?)) ORDER BY name',[c.id,gm,c.role==='player',u.id]);
   const owned=new Set<string>(rows.filter((r:any)=>c.role==='player'&&r.owner_id===u.id).map((r:any)=>r.id));
   const encounter=await activeBattle(c.id);
-  res.json({encounter:encounter?projectEncounter(encounter,gm,owned):null,characters:rows.map((r:any)=>({id:r.id,name:r.name})),npcs:gm?(await getStories(c.id,'npcs',true)).map((r:StoryEntry)=>({id:r.id,name:r.name})):[]});
+  res.json({automatic:(await planState(pool,c.id)).automatic,encounter:encounter?projectEncounter(encounter,gm,owned):null,characters:rows.map((r:any)=>({id:r.id,name:r.name})),npcs:gm?(await getStories(c.id,'npcs',true)).map((r:StoryEntry)=>({id:r.id,name:r.name})):[]});
  }));
  app.post(path+'/encounter',route(async(req,res)=>{
   const {c,u,gm}=await guard(req);requireGm(gm);const b=encounterSchema.parse(req.body),id=randomUUID();
@@ -92,6 +95,22 @@ export function registerStoryRoutes(app:Express,ctx:Context){
     Object.assign(token,b.to);
    }else if(b.action==='declare'){
     const token=await control(b.id);const declaration={id:randomUUID(),tokenId:token.id,name:token.name,text:b.text,round:s.round,hidden:token.hidden};s.actions=[...(s.actions||[]),declaration].slice(-50);await log(conn,c,u,'Encounter action: '+token.name+' · '+b.text,token.hidden);
+   }else if(b.action==='attack'){
+    const actor=await control(b.id),target=tokenFor(b.targetId);if(!gm&&target.hidden)ctx.fail(404,'Token not found');if(!gm&&target.team!=='enemy')ctx.fail(403,'Choose an enemy token');
+    let result;try{result=attackResult(s,actor,target);}catch(err){ctx.fail(400,err instanceof Error?err.message:'Attack unavailable');}
+    target.hp=result!.remaining;s.attacked=true;
+    const text='Attack against '+target.name+' · d20 '+result!.face+' → '+result!.total+' · '+(result!.hit?result!.damage+' damage':'miss');
+    const hidden=actor.hidden||target.hidden;s.actions=[...(s.actions||[]),{id:randomUUID(),tokenId:actor.id,name:actor.name,text,round:s.round,hidden}].slice(-50);await log(conn,c,u,text,hidden);
+   }else if(b.action==='auto-turn'){
+    if(!(await planState(conn,c.id)).automatic)ctx.fail(403,'Automatic encounters require an active AI plan');
+    const actor=s.tokens.find(t=>t.id===s.turnId);if(!actor||actor.team!=='enemy'||actor.hp<=0||actor.hidden)ctx.fail(409,'No automatic enemy turn available');
+    const targets=s.tokens.filter(t=>t.team==='player'&&t.hp>0&&!t.hidden).sort((a,b)=>Math.abs(a.x-actor!.x)+Math.abs(a.y-actor!.y)-Math.abs(b.x-actor!.x)-Math.abs(b.y-actor!.y));const target=targets[0];
+    let text='Enemy waits';if(target){try{const result=attackResult(s,actor!,target);target.hp=result.remaining;text='Enemy attack against '+target.name+' · d20 '+result.face+' · '+(result.hit?result.damage+' damage':'miss');}catch{
+     const options=[{x:actor!.x+1,y:actor!.y},{x:actor!.x-1,y:actor!.y},{x:actor!.x,y:actor!.y+1},{x:actor!.x,y:actor!.y-1}].filter(p=>freeCell(s,p)&&Math.abs(p.x-target.x)+Math.abs(p.y-target.y)<Math.abs(actor!.x-target.x)+Math.abs(actor!.y-target.y));if(options.length&&s.movesLeft>0){Object.assign(actor!,options[0]);text='Enemy advances';}
+    }}
+    s.actions=[...(s.actions||[]),{id:randomUUID(),tokenId:actor!.id,name:actor!.name,text,round:s.round,hidden:false}].slice(-50);await log(conn,c,u,text);advanceTurn(s);
+   }else if(b.action==='initiative'){
+    requireGm(gm);for(const token of s.tokens)token.initiative=randomInt(1,21);s.round=1;s.turnId=null;advanceTurn(s);
    }else if(b.action==='reset'){
     requireGm(gm);s.round=1;s.turnId=null;advanceTurn(s);
    }else if(b.action==='advance'){
@@ -126,7 +145,11 @@ export function registerStoryRoutes(app:Express,ctx:Context){
   const {c}=await guard(req),encounter=await activeBattle(c.id);
   const sessions=await query('SELECT title,mode FROM live_sessions WHERE active_campaign=?',[c.id]);
   const rows=await query("SELECT CAST(d.id AS CHAR) AS id,d.character_name,d.formula,d.note,d.created_at,d.result,d.total,u.name AS actor FROM dice_rolls d JOIN users u ON d.actor_id=u.id WHERE d.campaign_id=? AND d.visibility='public' ORDER BY d.id DESC LIMIT 8",[c.id]);
-  res.json({campaign:{name:c.name,location:c.location,galaxyDate:c.galaxyDate,chapter:c.chapter},session:sessions[0]||null,encounter:encounter?projectEncounter(encounter,false,new Set(),true):null,missions:(await getStories(c.id,'missions',false)).filter((m:StoryEntry)=>m.status==='active'),rolls:rows.map(rollRow)});
+  const [map]=await query("SELECT p.location_id,p.payload,p.revision,l.name FROM planetary_maps p JOIN galaxy_locations l ON l.id=p.location_id AND l.campaign_id=p.campaign_id WHERE p.campaign_id=? AND l.hidden=FALSE AND l.archived=FALSE AND l.name=? LIMIT 1",[c.id,c.location]);
+  const mapState=map?json<WorldState>(map.payload):null;
+  if(mapState){const active=await query("SELECT id,name FROM characters WHERE campaign_id=? AND status='active'",[c.id]);mapState.tokens=mapState.tokens.filter(t=>active.some((r:any)=>r.id===t.characterId));}
+  const world=mapState?{...projectWorld(mapState,false,new Set()),revision:Number(map.revision),locationId:map.location_id,locationName:map.name,current:true,canManage:false,automatic:false,canExplore:false,characters:[],local:{businesses:[],markets:[]},presence:[],rewards:[]}:null;
+  res.json({world,campaign:{name:c.name,location:c.location,galaxyDate:c.galaxyDate,chapter:c.chapter},session:sessions[0]||null,encounter:encounter?projectEncounter(encounter,false,new Set(),true):null,missions:(await getStories(c.id,'missions',false)).filter((m:StoryEntry)=>m.status==='active'),rolls:rows.map(rollRow)});
  }));
  app.get(path+'/catalog',route(async(req,res)=>{const {c}=await guard(req);res.json((await query('SELECT id,kind,name,category,model,source FROM campaign_catalog WHERE campaign_id=? ORDER BY name,id',[c.id])).map(catalogRow));}));
  app.post(path+'/catalog/import',route(async(req,res)=>{

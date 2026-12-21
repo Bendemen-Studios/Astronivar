@@ -1,4 +1,10 @@
 # Changelog
+## 0.11.0
+- Galactic World: persistent planetary maps, terrain, fog, token movement, NPC contacts, site quests and one-time rewards.
+- d20 combat attacks, checks, initiative and rule-based automatic enemy turns.
+- Shared Meet & Play scene tokens, timeline-aware local presence and party travel events.
+- Optional Ollama world enrichment and background revenue/payroll. Additive migration 013.
+
 ## 0.10.0
 - Original Living Galaxy universe, faction starters, atlas, catalog and tier names.
 - D20 default; new symbol-based rolls disabled, historical records retained.

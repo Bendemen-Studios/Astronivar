@@ -9,3 +9,5 @@ export type LinkStatus='pending'|'accepted'|'declined'|'closed';
 export type MultiplayerLink={id:string;kind:LinkKind;status:LinkStatus;incoming:boolean;otherAlias:string;title:string;premise:string;continuity:string;era:string;date:string;location:string;scheduledAt:number|null;canPlay:boolean};
 export type SharedTurn={id:string;alias:string;characterName:string;action:string;dice:number|null;at:number};
 export type Timeline={continuity:string;era:string;date:string;location:string};
+
+export type SharedPosition={characterId:string;characterName:string;alias:string;x:number;y:number;mine:boolean};

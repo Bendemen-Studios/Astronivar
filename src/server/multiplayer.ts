@@ -1,3 +1,4 @@
+import {sharedPositionAllowed} from './world-rules.js';
 import {randomUUID,randomInt} from 'node:crypto';
 import type {Express,Request,Response,NextFunction} from 'express';
 import type {PoolConnection} from 'mariadb';
@@ -146,10 +147,22 @@ export function registerMultiplayer(app:Express,ctx:Ctx){
   });await Promise.all([ctx.notify(c.id),ctx.notify(other)]);res.json({ok:true});
  }));
  app.get(base+'/links/:linkId/turns',route(async(req,res)=>{
-  const {c}=await guard(req),id=uuid.parse(req.params.linkId),r=await linkById(pool,id,c.id),p=await profile(pool,c.id),other=await profile(pool,otherId(r,c.id));
+  const {c,u}=await guard(req),id=uuid.parse(req.params.linkId),r=await linkById(pool,id,c.id),p=await profile(pool,c.id),other=await profile(pool,otherId(r,c.id));
   need(r.kind==='meeting'&&r.status==='accepted'&&p.enabled&&other?.enabled,'Meeting unavailable');
   const turns=await query('SELECT id,campaign_alias AS alias,character_name AS characterName,action_text AS action,dice_value AS dice,created_ms AS at FROM multiplayer_turns WHERE link_id=? ORDER BY created_ms DESC,id DESC LIMIT 100',[id]);
-  res.json({canPlay:!!playable(r,p,other),turns:turns.reverse().map((t:any)=>({...t,at:Number(t.at),dice:t.dice===null?null:Number(t.dice)}))});
+  const positions=await query("SELECT ch.id AS characterId,ch.name AS characterName,p.alias,mp.x,mp.y,ch.owner_id=? AND mp.campaign_id=? AS mine FROM multiplayer_positions mp JOIN characters ch ON ch.id=mp.character_id AND ch.campaign_id=mp.campaign_id JOIN multiplayer_profiles p ON p.campaign_id=mp.campaign_id WHERE mp.link_id=? AND ch.status='active'",[u.id,c.id,id]);
+  res.json({positions:positions.map((x:any)=>({...x,x:Number(x.x),y:Number(x.y),mine:!!x.mine})),canPlay:!!playable(r,p,other),turns:turns.reverse().map((t:any)=>({...t,at:Number(t.at),dice:t.dice===null?null:Number(t.dice)}))});
+ }));
+ app.post(base+'/links/:linkId/position',route(async(req,res)=>{
+  const {u,c}=await guard(req),id=uuid.parse(req.params.linkId),b=z.object({characterId:uuid,x:z.number().int().min(0).max(7),y:z.number().int().min(0).max(5)}).strict().parse(req.body);
+  need(canPlay(c.role));const initial=await linkById(pool,id,c.id),other=otherId(initial,c.id);
+  await pair(c.id,other,async db=>{
+   await activeSeat(db,c.id,u);const r=await linkById(db,id,c.id),p=await profile(db,c.id),q=await profile(db,other);need(playable(r,p,q),'Meetup requires matching timeline and location',409);
+   await ownCharacter(db,c.id,u,b.characterId);
+   const [old]=await db.query('SELECT x,y FROM multiplayer_positions WHERE link_id=? AND character_id=?',[id,b.characterId]);
+   need(sharedPositionAllowed(old?{x:Number(old.x),y:Number(old.y)}:undefined,b),'Move one adjacent tile or enter at 1,1',400);
+   await db.query('INSERT INTO multiplayer_positions(link_id,character_id,campaign_id,x,y) VALUES(?,?,?,?,?) ON DUPLICATE KEY UPDATE x=VALUES(x),y=VALUES(y)',[id,b.characterId,c.id,b.x,b.y]);
+  });await Promise.all([ctx.notify(c.id),ctx.notify(other)]);res.json({ok:true});
  }));
  app.post(base+'/links/:linkId/turns',route(async(req,res)=>{
   const {u,c}=await guard(req),id=uuid.parse(req.params.linkId),b=z.object({characterId:uuid,action:text(1000),roll:z.boolean()}).strict().parse(req.body);

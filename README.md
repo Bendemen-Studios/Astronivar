@@ -1,8 +1,57 @@
-# Living Galaxy — Campaign Command v0.10.0
+# Living Galaxy — Campaign Command v0.11.0
 
 Een zelfstandige Nederlandse/Engelse webapp voor een permanente tabletop
 space-opera-campagne, ontworpen voor zelfhosting. Compatibel met elke eigen
 campagnetijdlijn; officiële spelregels blijven extern. Een oorspronkelijk sciencefiction-universum met eigen facties, locaties en catalogus.
+
+## v0.11.0 — Galactic World
+
+Open Galactic World, select a planet/station from the atlas, and generate its
+12×8 local map. Owners can move their own active character one adjacent tile;
+manual groups need GM permission and Automatic groups need an eligible plan.
+Fog and secret terrain are projected on the server. GM can reveal/hide cells,
+edit site names, NPCs and descriptions, and select the active scene. The
+read-only table displays the current public world if no encounter is active.
+
+Each generated world contains seven original sites connected by walkable
+terrain. NPC activity changes each UTC day. Local sites link to current
+campaign markets, permitted businesses and opted-in campaigns that share the
+same continuity, era, date and location. Create cooperative assignments and
+NPC contacts; after all objectives are completed, claim the fixed reward once
+into campaign treasury (transactional accounting). AI-enabled automatic
+campaigns may enrich untouched maps via configured local Ollama; generated
+content is validated and cannot grant credits or alter mechanics. If AI fails,
+the procedural map remains.
+
+Combat supports d20 initiative and one attack per turn, range, blocked sight,
+defense, attack modifier, damage dice, natural 1/20 and critical damage.
+Token HP is separate from character sheets. Automatic parties can generate a
+site encounter and resolve enemy turns without a human GM (rule-based).
+Manual GM can create and edit encounters. Shared Meet & Play now has an 8×6
+shared scene with authorized character tokens; only mutually accepted and
+timeline-compatible meetings can be moved in. Cross-campaign battles/economies
+remain separate; shared scenes support roleplay and dice.
+
+Ship travel keeps the previous fuel and travel log; optionally move the party
+from its current public departure location (GM or eligible Automatic mode)
+and receive a narrative journey event. Travel hours are story-time records,
+not a real-time timer. Galactic date stays under campaign control.
+
+Businesses: optional per-business daily revenue and monthly payroll. Turn on
+from business settings; no existing company is enabled automatically.
+The scheduler posts ledger entries once per UTC day and pays affordable
+monthly salaries once per employee/period. Missed revenue days are not
+backfilled. Funds cannot go below zero. Existing autonomy, Global Missions,
+Mollie, voice/video, legacy and saved data are unchanged.
+
+Migration 013 adds four tables, no changes to old migration files.
+Run normal VPS upgrade with the backup script. For an isolated MariaDB 10.11
+database, use the test script below (never point it at production):
+
+    DB_NAME=living_galaxy_test DB_USER=testuser DB_PASSWORD=... ADMIN_EMAIL=test@example.com ADMIN_PASSWORD=... bash tests/mariadb-integration.sh
+
+The script builds, runs migrations twice, starts the test API and executes
+the integration smoke suite (creates persistent test records).
 
 ## v0.10.0 — Living Galaxy: Shared Frontier
 

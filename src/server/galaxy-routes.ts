@@ -1,6 +1,8 @@
+import {planState} from './plan-db.js';
+import {normalize} from './multiplayer-rules.js';
 import type {Express,Request,Response,NextFunction} from 'express';
 import type {PoolConnection} from 'mariadb';
-import {randomUUID} from 'node:crypto';
+import {randomUUID,randomInt} from 'node:crypto';
 import {z} from 'zod';
 import {pool} from './db.js';
 import {canManage,canPlay,type Campaign,type User,type GalaxyLocation,type GalaxyRoute,type Ship,type ShipDraft,type ShipEvent,type GalaxyData} from '../shared/model.js';
@@ -119,7 +121,7 @@ export function registerGalaxyRoutes(app:Express,ctx:Context){
  }));
  app.post(path+'/ships/:shipId/travel',route(async(req,res)=>{
   const {u,c}=await guard(req);if(!canPlay(c.role))ctx.fail(403,'Insufficient permissions');
-  const b=z.object({routeId:z.string().uuid(),revision:revisionSchema}).strict().parse(req.body);
+  const b=z.object({routeId:z.string().uuid(),revision:revisionSchema,party:z.boolean().default(false)}).strict().parse(req.body);
   const result=await tx(c.id,async conn=>{
    const rows=await conn.query('SELECT * FROM ships WHERE campaign_id=? AND id=? FOR UPDATE',[c.id,req.params.shipId]);if(!rows.length)throw new GalaxyError(404,'Ship not found');
    const ship=rows[0],stats=json<ShipDraft['stats']>(ship.stats);
@@ -132,6 +134,14 @@ export function registerGalaxyRoutes(app:Express,ctx:Context){
    const moved=travelOutcome(ship.location_id,r,stats.fuel);
    await conn.query("UPDATE ships SET location_id=?,status='docked',stats=?,revision=revision+1 WHERE campaign_id=? AND id=?",[moved.destination,JSON.stringify({...stats,fuel:moved.fuel}),c.id,ship.id]);
    await shipEvent(conn,c,u,ship.id,'travel',ship.location_id,moved.destination,r);
+   if(b.party){
+    if(!canManage(c.role)&&!(await planState(conn,c.id)).automatic)throw new GalaxyError(403,'Only a GM or automatic campaign may move the party');
+    const [party]=await conn.query('SELECT location FROM campaigns WHERE id=?',[c.id]),from=ship.location_id===origin.id?origin:destination,to=moved.destination===origin.id?origin:destination;
+    if(from.hidden||to.hidden||normalize(party.location)!==normalize(from.name))throw new GalaxyError(409,'Party must be at the public departure location');
+    await conn.query('UPDATE campaigns SET location=? WHERE id=?',[to.name,c.id]);
+    const events=['A relay reports clear navigation.','A civilian courier requests news from the crew.','A sensor anomaly invites further investigation.','A passing merchant shares local trade rumors.'];
+    await conn.query('INSERT INTO campaign_events(id,campaign_id,actor_id,message) VALUES (?,?,?,?)',[randomUUID(),c.id,u.id,('Party journey: '+from.name+' → '+to.name+' · '+r.hours+'h · '+events[randomInt(events.length)]).slice(0,500)]);
+   }
    return moved;
   });await ctx.notify(c.id);res.json(result);
  }));

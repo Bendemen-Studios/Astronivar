@@ -8,13 +8,13 @@ export const newStory=():StoryDraft=>({name:'',description:'',gmNotes:'',visible
 export type Cell={x:number;y:number};
 export const teams=['player','ally','enemy','neutral'] as const;
 export type Team=typeof teams[number];
-export type TokenDraft={name:string;team:Team;characterId:string|null;initiative:number;hp:number;maxHp:number;move:number;x:number;y:number;hidden:boolean};
+export type TokenDraft={name:string;team:Team;characterId:string|null;initiative:number;hp:number;maxHp:number;move:number;x:number;y:number;hidden:boolean;defense?:number;attackBonus?:number;damageDie?:number;attackRange?:number};
 export type BattleToken=TokenDraft & {id:string;canControl?:boolean};
-export type BattleState={name:string;width:number;height:number;round:number;turnId:string|null;movesLeft:number;tokens:BattleToken[];blocked:Cell[];actions:{id:string;tokenId:string;name:string;text:string;round:number;hidden:boolean}[]};
+export type BattleState={name:string;width:number;height:number;round:number;turnId:string|null;movesLeft:number;attacked?:boolean;tokens:BattleToken[];blocked:Cell[];actions:{id:string;tokenId:string;name:string;text:string;round:number;hidden:boolean}[]};
 export type Encounter=BattleState & {id:string;revision:number;startedAt:string};
-export type BattleData={encounter:Encounter|null;characters:{id:string;name:string}[];npcs:{id:string;name:string}[]};
+export type BattleData={automatic?:boolean;encounter:Encounter|null;characters:{id:string;name:string}[];npcs:{id:string;name:string}[]};
 export type SessionReport={id:string;title:string;mode:LiveSession['mode'];startedAt:string;endedAt:string|null;summary:string;gmNotes:string;published:boolean;revision:number;rollCount:number};
 export type HistoryData={sessions:SessionReport[];events:EventRecord[];encounters:{id:string;name:string;round:number;startedAt:string;endedAt:string|null}[];nextPage:number|null};
-export type TableData={campaign:{name:string;location:string;galaxyDate:string;chapter:string};session:{title:string;mode:LiveSession['mode']}|null;encounter:Encounter|null;missions:StoryEntry[];rolls:RollRecord[]};
+export type TableData={campaign:{name:string;location:string;galaxyDate:string;chapter:string};session:{title:string;mode:LiveSession['mode']}|null;encounter:Encounter|null;missions:StoryEntry[];rolls:RollRecord[];world?:import('./world.js').WorldView|null};
 export type CatalogImport={kind:'ship'|'vehicle'|'item';name:string;category:string;model:string;source:string};
 export const newToken=():TokenDraft=>({name:'',team:'enemy',characterId:null,initiative:0,hp:10,maxHp:10,move:4,x:0,y:0,hidden:false});

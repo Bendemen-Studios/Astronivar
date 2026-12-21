@@ -1,3 +1,4 @@
+import {randomInt} from 'node:crypto';
 import {z} from 'zod';
 import {createHash} from 'node:crypto';
 import {missionStatuses,teams,type BattleState,type BattleToken,type Cell,type StoryEntry,type Encounter} from '../shared/story.js';
@@ -9,7 +10,7 @@ export const storyKind=z.enum(['missions','factions','npcs']);
 export const storySchema=z.object({name:str(120).min(1),description:str(6000),gmNotes:str(6000),visible:z.boolean(),status:z.enum(missionStatuses),objectives:z.array(z.object({text:str(250).min(1),done:z.boolean()}).strict()).max(30),reward:str(250),reputation:int(-100,100),location:str(120),affiliation:str(120),condition:str(80)}).strict();
 export const reportSchema=z.object({summary:str(10000),gmNotes:str(10000),published:z.boolean(),revision:int(0,2147483647)}).strict();
 export const cellSchema=z.object({x:int(0,29),y:int(0,29)}).strict();
-export const tokenSchema=z.object({name:str(100).min(1),team:z.enum(teams),characterId:uuid.nullable(),initiative:int(-1000,1000),hp:int(0,100000),maxHp:int(1,100000),move:int(0,30),x:int(0,29),y:int(0,29),hidden:z.boolean()}).strict().refine(x=>x.hp<=x.maxHp,{message:'HP exceeds maximum'});
+export const tokenSchema=z.object({name:str(100).min(1),team:z.enum(teams),characterId:uuid.nullable(),initiative:int(-1000,1000),hp:int(0,100000),maxHp:int(1,100000),move:int(0,30),x:int(0,29),y:int(0,29),hidden:z.boolean(),defense:int(1,40).optional(),attackBonus:int(-10,30).optional(),damageDie:z.union([z.literal(4),z.literal(6),z.literal(8),z.literal(10),z.literal(12)]).optional(),attackRange:int(1,12).optional()}).strict().refine(x=>x.hp<=x.maxHp,{message:'HP exceeds maximum'});
 export const encounterSchema=z.object({name:str(120).min(1),width:int(5,30),height:int(5,30)}).strict();
 export const battleAction=z.discriminatedUnion('action',[
  z.object({action:z.literal('add'),revision,token:tokenSchema}).strict(),
@@ -17,6 +18,9 @@ export const battleAction=z.discriminatedUnion('action',[
  z.object({action:z.literal('remove'),revision,id:uuid}).strict(),
  z.object({action:z.literal('move'),revision,id:uuid,to:cellSchema}).strict(),
  z.object({action:z.literal('terrain'),revision,cell:cellSchema,blocked:z.boolean()}).strict(),
+ z.object({action:z.literal('attack'),revision,id:uuid,targetId:uuid}).strict(),
+ z.object({action:z.literal('initiative'),revision}).strict(),
+ z.object({action:z.literal('auto-turn'),revision}).strict(),
  z.object({action:z.literal('advance'),revision}).strict(),
  z.object({action:z.literal('reset'),revision}).strict(),
  z.object({action:z.literal('declare'),revision,id:uuid,text:str(300).min(1)}).strict(),
@@ -36,6 +40,7 @@ export function moveDistance(s:BattleState,token:BattleToken,destination:Cell):n
  return null;
 }
 export function advanceTurn(s:BattleState){
+ s.attacked=false;
  const order=sortedTokens(s.tokens);
  if(!order.some(t=>t.hp>0)){s.turnId=null;s.movesLeft=0;return;}
  const index=order.findIndex(t=>t.id===s.turnId);
@@ -50,4 +55,14 @@ export function publicStory(e:StoryEntry):StoryEntry{return {...e,gmNotes:''};}
 export function projectEncounter(e:Encounter,gm:boolean,owned:Set<string>,table=false):Encounter{
  const tokens=e.tokens.filter(t=>gm||!t.hidden).map(t=>({...t,characterId:gm||(!table&&!!t.characterId&&owned.has(t.characterId))?t.characterId:null,canControl:!table&&(gm||!!t.characterId&&owned.has(t.characterId))}));
  return {...e,actions:(e.actions||[]).filter(a=>gm||!a.hidden),tokens:sortedTokens(tokens),turnId:tokens.some(t=>t.id===e.turnId)?e.turnId:null,movesLeft:tokens.some(t=>t.id===e.turnId)?e.movesLeft:0};
+}
+
+export function attackResult(s:BattleState,actor:BattleToken,target:BattleToken,roll=(sides:number)=>randomInt(1,sides+1)){
+ if(s.turnId!==actor.id||s.attacked||actor.hp<=0||target.hp<=0||actor.id===target.id)throw new Error('Attack unavailable');
+ const dx=target.x-actor.x,dy=target.y-actor.y,steps=Math.max(Math.abs(dx),Math.abs(dy));
+ if(Math.abs(dx)+Math.abs(dy)>(actor.attackRange??6))throw new Error('Target out of range');
+ for(let i=1;i<steps;i++){const c={x:Math.round(actor.x+dx*i/steps),y:Math.round(actor.y+dy*i/steps)};if(s.blocked.some(w=>sameCell(w,c)))throw new Error('Line of sight blocked');}
+ const face=roll(20),total=face+(actor.attackBonus??2),hit=face===20||(face!==1&&total>=(target.defense??12));
+ const damage=hit?roll(actor.damageDie??6)+(face===20?roll(actor.damageDie??6):0):0;
+ return {face,total,hit,damage,remaining:Math.max(0,target.hp-damage)};
 }

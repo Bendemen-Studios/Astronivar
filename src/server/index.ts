@@ -1,3 +1,5 @@
+import {registerBusinessAutomation,startBusinessAutomation} from './business-automation.js';
+import {registerWorldRoutes} from './world-routes.js';
 import {universe} from '../shared/universe.js';
 import {newStory} from '../shared/story.js';
 import {registerMultiplayer,startGlobalMissions} from './multiplayer.js';
@@ -159,6 +161,8 @@ io.on('connection',socket=>{socket.on('watch',async(id:unknown)=>{try{if(typeof 
 async function notify(id:string,privateToGm=false,ownerId?:string|null){const sockets=await io.in('campaign:'+id).fetchSockets();for(const s of sockets){try{const u=await auth(s.handshake.headers.cookie);if(!u)throw Error();const c=await campaign(u,id);if(!privateToGm||canManage(c.role)||u.id===ownerId)s.emit('campaign-changed',id);}catch{s.emit('access-lost');await s.leave('campaign:'+id);}}}
 registerCampaignPlans(app,{requireUser,campaign,notify});
 registerMultiplayer(app,{requireUser,campaign,notify});
+registerWorldRoutes(app,{requireUser,campaign,notify});
+registerBusinessAutomation(app,{requireUser,campaign,notify});
 registerLegacyQuests(app,{requireUser,campaign,notify});
 registerAiGm(app,{requireUser,campaign,notify});
 registerRpgRoutes(app,{requireUser,campaign,notify,fail:(status,message)=>{throw new HttpError(status,message);}});
@@ -191,6 +195,7 @@ app.use((err:any,_req:Request,res:Response,_next:NextFunction)=>{
 await migrate();
 startCycles();
 startGlobalMissions();
+startBusinessAutomation(notify);
 await query('DELETE FROM sessions WHERE expires_at<=UTC_TIMESTAMP()');
 const cleanup=setInterval(()=>void query('DELETE FROM sessions WHERE expires_at<=UTC_TIMESTAMP()').catch(console.error),3600000);cleanup.unref();
 server.listen(port,'0.0.0.0',()=>console.log('Living Galaxy listening on '+port));

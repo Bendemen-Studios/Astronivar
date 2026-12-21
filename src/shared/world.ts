@@ -1,0 +1,12 @@
+import type {Cell} from './story.js';
+export const terrains=['plain','water','ridge','forest','urban','industrial','ice','desert','vacuum'] as const;
+export type Terrain=typeof terrains[number];
+export const siteKinds=['landing','settlement','market','research','outpost','ruins','clinic'] as const;
+export type SiteKind=typeof siteKinds[number];
+export type Site=Cell&{id:string;name:string;kind:SiteKind;description:string;npc:string;questId:string|null;reward:number;activity?:string};
+export type WorldToken=Cell&{characterId:string;name:string;canControl?:boolean};
+export type WorldState={width:number;height:number;terrain:Terrain[];revealed:number[];sites:Site[];tokens:WorldToken[];allowExploration:boolean;biome:string;activeSite:string|null;source:'rules'|'ollama'};
+export type WorldView=Omit<WorldState,'terrain'>&{terrain:(Terrain|null)[];revision:number;locationId:string;locationName:string;current:boolean;canManage:boolean;canExplore:boolean;automatic:boolean;characters:{id:string;name:string}[];local:{businesses:{name:string;category:string}[];markets:{name:string;buyPrice:number;stock:number}[]};presence:{alias:string}[];rewards:{questId:string;amount:number;claimed:boolean;completed:boolean}[]};
+export const cellIndex=(cell:Cell,width:number)=>cell.y*width+cell.x;
+export const distance=(a:Cell,b:Cell)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y);
+export const inside=(s:{width:number;height:number},c:Cell)=>Number.isInteger(c.x)&&Number.isInteger(c.y)&&c.x>=0&&c.y>=0&&c.x<s.width&&c.y<s.height;
