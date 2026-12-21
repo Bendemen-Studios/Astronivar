@@ -46,7 +46,12 @@ export function registerLiveRoutes(app:Express,io:Server,ctx:Context){
  }));
  app.delete('/api/campaigns/:id/live/:sessionId',route(async(req,res)=>{
   const u=await ctx.requireUser(req),c=await ctx.campaign(u,req.params.id);if(!canManage(c.role))ctx.fail(403,'Insufficient permissions');
-  const result=await pool.query('UPDATE live_sessions SET ended_at=UTC_TIMESTAMP() WHERE campaign_id=? AND id=? AND ended_at IS NULL',[c.id,req.params.sessionId]);if(result.affectedRows)endRoom(req.params.sessionId);await ctx.notify(c.id);res.json({ok:true});
+  const conn=await pool.getConnection();let ended=false;
+  try{await conn.beginTransaction();const rows=await conn.query('SELECT id FROM live_sessions WHERE campaign_id=? AND id=? AND ended_at IS NULL FOR UPDATE',[c.id,req.params.sessionId]);
+   if(rows.length){const notes=await conn.query('SELECT recording_until>UTC_TIMESTAMP() AS leased FROM session_notes WHERE session_id=? FOR UPDATE',[req.params.sessionId]);if(notes[0]?.leased)ctx.fail(409,'Stop the AI note taker and finish processing before ending the session');
+    await conn.query('UPDATE live_sessions SET ended_at=UTC_TIMESTAMP() WHERE campaign_id=? AND id=?',[c.id,req.params.sessionId]);ended=true;}await conn.commit();
+  }catch(e){await conn.rollback();throw e;}finally{conn.release();}
+  if(ended)endRoom(req.params.sessionId);await ctx.notify(c.id);res.json({ok:true});
  }));
  ns.use(async(socket,next)=>{try{if(!await ctx.auth(socket.handshake.headers.cookie))return next(new Error('Unauthorized'));next();}catch{next(new Error('Unavailable'));}});
  ns.on('connection',socket=>{

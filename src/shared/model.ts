@@ -24,7 +24,7 @@ export const moduleRegistry = [
  ['legacy','Nalatenschap','Legacy','3.0']
 ] as const;
 
-export const VERSION='0.6.0';
+export const VERSION='0.7.0';
 export type CharacterStatus='active'|'retired'|'deceased';
 export type Rating={name:string;value:number};
 export type Sheet={health:number;maxHealth:number;strain:number;maxStrain:number;attributes:Rating[];skills:Rating[];notes:string};

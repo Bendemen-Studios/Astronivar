@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.0
+- Bedrijven, bedrijfskassen, eigenaar-personages en vestigingen.
+- Personeelsregister, functies, salarissen en handmatige maandbetalingen.
+- Atomische financiële boekingen en integratie met bestaande bankrekeningen.
+- Optionele lokale Ollama-transcriptie en AI-verhaalnotulist (geen Gemini).
+- Privé transcripties, conceptverslagen, expliciete publicatie en verwijdering.
+- Migraties 008 en 009, nieuwe unit- en smoke-tests.
+
 ## 0.6.0
 - Locatiegebonden markten, grondstofsjablonen, dynamische koop- en verkoopprijzen.
 - Voorraad, groepsreputatie, prijsfactoren, zwarte markt en GM-blokkades.

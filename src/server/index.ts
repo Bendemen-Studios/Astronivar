@@ -1,3 +1,5 @@
+import {registerBusinessRoutes} from './business-routes.js';
+import {registerNoteRoutes} from './note-routes.js';
 import {registerEconomyRoutes} from './economy-routes.js';
 import 'dotenv/config';
 import express,{type Request,type Response,type NextFunction} from 'express';
@@ -129,6 +131,8 @@ registerAssetRoutes(app,{requireUser,campaign,notify,fail:(status,message)=>{thr
 registerGalaxyRoutes(app,{requireUser,campaign,notify,fail:(status,message)=>{throw new HttpError(status,message);}});
 registerLiveRoutes(app,io,{requireUser,auth,campaign,notify,fail:(status,message)=>{throw new HttpError(status,message);}});
 registerEconomyRoutes(app,{requireUser,campaign,notify,fail:(status,message)=>{throw new HttpError(status,message);}});
+registerBusinessRoutes(app,{requireUser,campaign,notify,fail:(status,message)=>{throw new HttpError(status,message);}});
+registerNoteRoutes(app,{requireUser,campaign,notify,fail:(status,message)=>{throw new HttpError(status,message);}});
 registerStoryRoutes(app,{requireUser,campaign,notify,fail:(status,message)=>{throw new HttpError(status,message);}});
 app.use('/api',(_req,res)=>{res.status(404).json({error:'Not found'});});
 app.use(express.static(resolve('dist/client')));
@@ -137,6 +141,7 @@ app.use((err:any,_req:Request,res:Response,_next:NextFunction)=>{
  if(err instanceof HttpError||err instanceof AssetError||err instanceof GalaxyError){res.status(err.status).json({error:err.message});return;}
  if(err instanceof ZodError){res.status(400).json({error:err.issues.map(i=>i.path.join('.')+': '+i.message).join('; ')});return;}
  if(err.code==='ER_DUP_ENTRY'){res.status(409).json({error:_req.path==='/api/users'?'Email already exists':'Duplicate name or record'});return;}
+ if(err.status===413){res.status(413).json({error:'Audio exceeds upload limit'});return;}
  if(err.status===400){res.status(400).json({error:'Invalid request'});return;}
  console.error(err);res.status(500).json({error:'Internal server error'});
 });

@@ -1,0 +1,10 @@
+import type {AssetStore} from './model.js';
+export type BusinessDraft={name:string;category:string;description:string;ownerCharacterId:string|null;locationId:string|null;status:'active'|'closed'};
+export type Business=BusinessDraft & {id:string;balance:number;revision:number;ownerName:string|null;locationName:string|null};
+export type EmployeeDraft={characterId:string|null;name:string;duty:string;salary:number;status:'employed'|'inactive'};
+export type Employee=EmployeeDraft & {id:string;businessId:string;revision:number;characterName:string|null};
+export type BusinessKind='income'|'expense'|'fund'|'withdraw'|'salary';
+export type BusinessTransaction={id:string;businessId:string;kind:BusinessKind;amount:number;balance:number;storeRef:string|null;staffId:string|null;period:string|null;note:string;createdAt:string};
+export type BusinessData={businesses:Business[];staff:Employee[];transactions:BusinessTransaction[];accounts:AssetStore[];nextBefore:string|null};
+export const newBusiness=():BusinessDraft=>({name:'',category:'',description:'',ownerCharacterId:null,locationId:null,status:'active'});
+export const newEmployee=():EmployeeDraft=>({characterId:null,name:'',duty:'',salary:0,status:'employed'});

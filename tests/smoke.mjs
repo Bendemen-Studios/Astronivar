@@ -233,6 +233,48 @@ m=await getMarket();
 assert.equal((await req(marketPath+'/trades','POST',{...buy,revision:m.revision,requestId:randomUUID()},player.cookie)).status,400);
 assert.equal((await req(marketPath,'GET',undefined,player.cookie)).data.trades.length,2);
 console.log('Economy smoke checks passed.');
+// Business: GM controls funds and payroll; linked character receives salary.
+const businessPath=path+'/business';
+const bd={name:'Test company',category:'Transport',description:'',ownerCharacterId:pc.data.id,locationId:aa.data.id,status:'active'};
+assert.equal((await req(businessPath,'POST',{business:bd,revision:0},player.cookie)).status,403);
+const company=await req(businessPath,'POST',{business:bd,revision:0},a.cookie);assert.equal(company.status,201);
+const cb=businessPath+'/'+company.data.id;
+const funding={kind:'fund',store:'treasury',amount:150,note:'Initial capital',requestId:randomUUID()};
+assert.equal((await req(cb+'/transactions','POST',funding,a.cookie)).status,201);
+assert.equal((await req(cb+'/transactions','POST',funding,a.cookie)).status,200);
+assert.equal((await req(cb+'/transactions','POST',{...funding,amount:151},a.cookie)).status,409);
+assert.equal((await req(cb+'/transactions','POST',{kind:'income',amount:100,note:'Income',requestId:randomUUID()},a.cookie)).status,201);
+assert.equal((await req(cb+'/transactions','POST',{kind:'expense',amount:300,note:'Too much',requestId:randomUUID()},a.cookie)).status,400);
+const employee=await req(cb+'/staff','POST',{revision:0,employee:{name:'Pilot',characterId:pc.data.id,duty:'Pilot',salary:20,status:'employed'}},a.cookie);assert.equal(employee.status,201);
+const balanceBefore=(await req(path+'/bank','GET',undefined,player.cookie)).data.accounts.find(x=>x.id===pc.data.id).balance;
+const salary={kind:'salary',staffId:employee.data.id,period:'2026-12',amount:20,note:'Salary',requestId:randomUUID()};
+assert.equal((await req(cb+'/transactions','POST',salary,a.cookie)).status,201);
+assert.equal((await req(cb+'/transactions','POST',{...salary,requestId:randomUUID()},a.cookie)).status,409);
+assert.equal((await req(path+'/bank','GET',undefined,player.cookie)).data.accounts.find(x=>x.id===pc.data.id).balance,balanceBefore+20);
+const businesses=(await req(businessPath,'GET',undefined,player.cookie)).data;
+assert.equal(businesses.businesses.find(b=>b.id===company.data.id).balance,230);
+assert.equal(businesses.accounts.length,0);
+assert.equal((await req(cb+'/transactions','POST',{kind:'income',amount:50,note:'No',requestId:randomUUID()},player.cookie)).status,403);
+// Private transcript/AI draft without requiring a live Ollama server.
+const noteSession=await req(path+'/live','POST',{title:'Notes test',mode:'table'},a.cookie);assert.equal(noteSession.status,201);
+const np=path+'/notes/'+noteSession.data.id;
+assert.equal((await req(np+'/chunks','POST',{id:randomUUID(),text:'Not allowed'},player.cookie)).status,403);
+const chunk={id:randomUUID(),text:'SECRET transcription'};
+assert.equal((await req(np+'/chunks','POST',chunk,a.cookie)).status,201);
+assert.equal((await req(np+'/chunks','POST',chunk,a.cookie)).status,201);
+assert.equal((await req(np,'GET',undefined,player.cookie)).data.chunks.length,0);
+let nd=(await req(np,'GET',undefined,a.cookie)).data;assert.equal(nd.chunks.length,1);
+assert.equal((await req(np+'/draft','PUT',{revision:nd.revision,draft:'Private draft'},a.cookie)).status,200);
+assert.equal((await req(np+'/draft','PUT',{revision:nd.revision,draft:'Stale'},a.cookie)).status,409);
+nd=(await req(np,'GET',undefined,a.cookie)).data;
+assert.equal((await req(np+'/report','POST',{revision:nd.revision,reportRevision:0},a.cookie)).status,200);
+assert.equal((await req(path+'/history','GET',undefined,player.cookie)).data.sessions.find(s=>s.id===noteSession.data.id).summary,'');
+assert.equal((await req(np,'DELETE',undefined,a.cookie)).status,200);
+assert.equal((await req(np,'GET',undefined,a.cookie)).data.chunks.length,0);
+assert.equal((await req(path+'/history','GET',undefined,a.cookie)).data.sessions.find(s=>s.id===noteSession.data.id).summary,'Private draft');
+assert.equal((await req(path+'/live/'+noteSession.data.id,'DELETE',undefined,a.cookie)).status,200);
+console.log('Business and private notes smoke checks passed.');
+
 
 assert.equal((await req('/auth/logout','POST',undefined,player.cookie)).status,200);
 assert.equal((await req('/auth/me','GET',undefined,player.cookie)).status,401);

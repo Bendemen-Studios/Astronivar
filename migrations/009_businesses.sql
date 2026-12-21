@@ -1,0 +1,51 @@
+CREATE TABLE IF NOT EXISTS businesses (
+ id CHAR(36) PRIMARY KEY,
+ campaign_id CHAR(36) NOT NULL,
+ owner_character_id CHAR(36) NULL,
+ location_id CHAR(36) NULL,
+ name VARCHAR(120) NOT NULL,
+ category VARCHAR(60) NOT NULL,
+ description TEXT NOT NULL,
+ status ENUM('active','closed') NOT NULL DEFAULT 'active',
+ balance BIGINT UNSIGNED NOT NULL DEFAULT 0,
+ revision INT UNSIGNED NOT NULL DEFAULT 1,
+ UNIQUE KEY business_name (campaign_id,name),
+ FOREIGN KEY (campaign_id) REFERENCES campaigns(id) ON DELETE CASCADE,
+ FOREIGN KEY (owner_character_id) REFERENCES characters(id) ON DELETE SET NULL,
+ FOREIGN KEY (location_id) REFERENCES galaxy_locations(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE IF NOT EXISTS business_staff (
+ id CHAR(36) PRIMARY KEY,
+ business_id CHAR(36) NOT NULL,
+ character_id CHAR(36) NULL,
+ name VARCHAR(120) NOT NULL,
+ duty VARCHAR(100) NOT NULL,
+ salary BIGINT UNSIGNED NOT NULL DEFAULT 0,
+ status ENUM('employed','inactive') NOT NULL DEFAULT 'employed',
+ revision INT UNSIGNED NOT NULL DEFAULT 1,
+ UNIQUE KEY one_character_job (business_id,character_id),
+ FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE,
+ FOREIGN KEY (character_id) REFERENCES characters(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE IF NOT EXISTS business_transactions (
+ id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+ campaign_id CHAR(36) NOT NULL,
+ business_id CHAR(36) NOT NULL,
+ request_id CHAR(36) NOT NULL,
+ actor_id CHAR(36) NOT NULL,
+ kind ENUM('income','expense','fund','withdraw','salary') NOT NULL,
+ amount BIGINT UNSIGNED NOT NULL,
+ balance BIGINT UNSIGNED NOT NULL,
+ store_ref VARCHAR(36) NULL,
+ staff_id CHAR(36) NULL,
+ period CHAR(7) NULL,
+ note VARCHAR(300) NOT NULL,
+ created_at TIMESTAMP(3) DEFAULT CURRENT_TIMESTAMP(3),
+ UNIQUE KEY business_request (campaign_id,request_id),
+ UNIQUE KEY monthly_salary (staff_id,period),
+ INDEX (campaign_id,id),
+ FOREIGN KEY (campaign_id) REFERENCES campaigns(id) ON DELETE CASCADE,
+ FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE,
+ FOREIGN KEY (actor_id) REFERENCES users(id),
+ FOREIGN KEY (staff_id) REFERENCES business_staff(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

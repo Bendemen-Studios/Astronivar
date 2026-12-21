@@ -1,4 +1,4 @@
-# Living Galaxy — Campaign Command v0.6.0
+# Living Galaxy — Campaign Command v0.7.0
 
 Een zelfstandige Nederlandse/Engelse webapp voor een permanente tabletop
 space-opera-campagne, ontworpen voor zelfhosting. Compatibel met elke eigen
@@ -329,7 +329,7 @@ voer hem nooit uit op de productiedatabase.
 De modulelijst is een roadmap, niet een verzameling werkende modules.
 v0.2 personages en dobbelstenen (beschikbaar); v0.3 inventaris en bankieren (beschikbaar); v0.4 kaart
 en schepen (beschikbaar); v0.5 missies, facties, NPC’s, gevechten, battlemap, tafelweergave en geschiedenis (beschikbaar); v0.6 economie en handel (beschikbaar);
-v0.7 bedrijven en personeel; v0.8 uitgebreide wereldtijdlijn en nieuws;
+v0.7 bedrijven en personeel (beschikbaar); v0.8 uitgebreide wereldtijdlijn en nieuws;
 v0.9 huisregels, GM-tools en back-ups; v2.x stations, kolonies, vloot,
 politiek, oorlog, onderzoek en crafting; v3.0 nalatenschap.
 De campagnekas en personages gebruiken een credits-transactielogboek; de markt en automatische aankopen volgen later.
@@ -540,3 +540,89 @@ Migratie 007 wordt bij het starten toegepast. Gebruik de bestaande .env en
 database. Test eerst met een aparte database. `npm test` draait de unit-tests;
 `node tests/smoke.mjs` vereist een draaiende geïsoleerde testinstallatie en
 ADMIN_EMAIL/ADMIN_PASSWORD. De smoke-test maakt blijvende testrecords aan.
+
+
+## v0.7 – Business & Workforce / lokale AI-notulen
+
+Migraties 008 en 009 voegen AI-notities, verwerkingsteller, bedrijven,
+personeel en bedrijfstransacties toe. Maak een databasebackup en upgrade zoals
+eerder beschreven; de migraties draaien bij het opstarten.
+
+### Bedrijven en personeel
+
+- De GM registreert een bedrijf, sector, optionele locatie en eigenaar-personage.
+  Spelers zien alleen bedrijven in eigendom van hun eigen personages; GM beheert
+  inkomsten, uitgaven, stortingen en opnames.
+- Bedrijfskassen hebben hun eigen saldo. Stort of neem op via een bestaande
+  campagne-/personagerekening. Bank- en bedrijfsboekingen zijn atomisch.
+- Registreer een medewerker (extern of gekoppeld personage), functie, status en
+  maandsalaris. Betaal salarissen handmatig per kalendermaand (YYYY-MM).
+  Een gekoppeld personage krijgt de credits op zijn rekening; extern personeel
+  telt als bedrijfskosten. Dubbele salarisbetalingen per medewerker/maand en
+  roodstand worden geweigerd. Geen automatische productie/salarisplanning.
+- Sluit een bedrijf om nieuwe inkomsten, kosten en salarisbetalingen te
+  blokkeren; resterende credits kunnen nog worden opgenomen. Historie blijft.
+
+### Lokale AI-notulist met Ollama (optioneel)
+
+De app gebruikt Ollama rechtstreeks voor transcriptie én verhaaloverzicht.
+Geen Gemini, betaalde API-sleutel of externe transcriptiedienst nodig. Ollama
+moet een versie hebben die de documenteerde audio-transcriptie-API
+(POST /v1/audio/transcriptions) ondersteunt; controleer dit eerst.
+Installeer Ollama op een geschikte CPU/GPU-host en download het lokale model:
+
+```bash
+ollama pull gemma4:e2b
+```
+
+Zet **op de Ollama-host** de omgevingsvariabele OLLAMA_NO_CLOUD=1 en
+herstart Ollama. Houd de API op een privénetwerk; publiceer poort 11434 niet
+op internet. Gebruik de lokale variant zonder cloud. Bij Pterodactyl is
+127.0.0.1 alleen juist als Ollama in dezelfde netwerknamespace draait.
+Kies anders een bereikbare private LAN-/VPN-/Docker-host en beperk toegang
+tot de appserver. Zie https://docs.ollama.com/faq en
+https://docs.ollama.com/api/audio-transcriptions.
+
+Voeg in de bestaande .env van Living Galaxy toe:
+
+```dotenv
+NOTETAKER_PROVIDER=ollama
+OLLAMA_BASE_URL=http://127.0.0.1:11434
+OLLAMA_AUDIO_MODEL=gemma4:e2b
+OLLAMA_SUMMARY_MODEL=gemma4:e2b
+NOTETAKER_RPD=120
+NOTETAKER_RPM=4
+```
+
+De limieten begrenzen lokale inferentieaanvragen per dag/minuut; geen
+facturering. Langere verslagen worden samengevat in delen en kosten meerdere
+aanvragen. Houd rekening met CPU/GPU-gebruik, RAM en doorlooptijd.
+De app weigert cloud-modelnamen en de officiële publieke Ollama-host.
+Handmatige notities werken ook zonder Ollama.
+
+1. Open Speeltafel en start een sessie als GM. Kies fysieke microfoon of
+   microfoon plus verbonden online audiostreams; gebruik een headset online.
+2. Informeer alle deelnemers en bevestig toestemming vóór opname. Een
+   statusindicator is zichtbaar voor spelers. Een verandering van online
+   deelnemers stopt de opname; vraag opnieuw toestemming. Opname blijft
+   actief tijdens navigatie binnen dezelfde campagne; laat het tabblad open.
+3. De browser neemt fragmenten van ca. twee minuten op en zet ze om in
+   16 kHz mono PCM WAV; de server stuurt ze naar de ingestelde Ollama-host.
+   Audio wordt niet als bestand opgeslagen door Living Galaxy; onverwerkte
+   audio is tijdelijk in het browsergeheugen. Transcriptie blijft privé in
+   de database. Bij fouten pauzeert de opname; verwerk opnieuw of gooi de
+   wachtrij weg. Bij herladen/sluiten gaan nog niet verwerkte clips verloren.
+4. Stop opname, wacht op verwerking, beëindig de sessie. Ga naar Geschiedenis
+   → AI-notities van die sessie. Voeg zo nodig handmatig tekst toe.
+5. Genereer een Nederlandstalig/Engels verhaaloverzicht, controleer en bewerk
+   het concept; sla expliciet op als privé-sessieverslag. Alleen via het
+   bestaande Verslag bewerken kun je het publiceren voor spelers.
+6. Verwijder transcript en concept via AI-notities indien niet meer nodig.
+   Een apart opgeslagen verslag blijft bestaan. Ook databaseback-ups kunnen
+   deze privégegevens bevatten.
+
+Geen stemidentificatie, gegarandeerd woordelijk transcript, automatische
+publicatie of geautomatiseerde missie-/wereldwijzigingen. Opname vereist
+HTTPS (of localhost), browserondersteuning en microfoontoestemming.
+Test met een echte lokale Ollama-installatie en aparte MariaDB-database.
+Verleng waar nodig de proxy-timeout voor langdurige lokale inferentie.
