@@ -1,3 +1,4 @@
+import {registerEconomyRoutes} from './economy-routes.js';
 import 'dotenv/config';
 import express,{type Request,type Response,type NextFunction} from 'express';
 import helmet from 'helmet';
@@ -127,6 +128,7 @@ registerRpgRoutes(app,{requireUser,campaign,notify,fail:(status,message)=>{throw
 registerAssetRoutes(app,{requireUser,campaign,notify,fail:(status,message)=>{throw new HttpError(status,message);}});
 registerGalaxyRoutes(app,{requireUser,campaign,notify,fail:(status,message)=>{throw new HttpError(status,message);}});
 registerLiveRoutes(app,io,{requireUser,auth,campaign,notify,fail:(status,message)=>{throw new HttpError(status,message);}});
+registerEconomyRoutes(app,{requireUser,campaign,notify,fail:(status,message)=>{throw new HttpError(status,message);}});
 registerStoryRoutes(app,{requireUser,campaign,notify,fail:(status,message)=>{throw new HttpError(status,message);}});
 app.use('/api',(_req,res)=>{res.status(404).json({error:'Not found'});});
 app.use(express.static(resolve('dist/client')));

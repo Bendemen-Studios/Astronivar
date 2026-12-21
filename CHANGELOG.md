@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.0
+- Locatiegebonden markten, grondstofsjablonen, dynamische koop- en verkoopprijzen.
+- Voorraad, groepsreputatie, prijsfactoren, zwarte markt en GM-blokkades.
+- Atomische aankoop/verkoop met banklog, inventaris en handelsgeschiedenis.
+- Handelsroutevergelijking via de bestaande galaxykaart en scheepslocaties.
+- Migratie 007, toegangs- en revisiecontrole, unit- en smoke-tests.
+
 ## 0.5.0
 - Missies en quests met doelen, status, beloningsnotitie en GM-notities.
 - Facties met groepsreputatie en een apart NPC-register.

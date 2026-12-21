@@ -198,6 +198,42 @@ assert.equal((await req(path+'/catalog/import','POST',{entries:[custom,custom]},
 assert.equal((await req(path+'/catalog/import','POST',{entries:[custom]},a.cookie)).data.skipped,1);
 assert.equal((await req(path+'/catalog','GET',undefined,player.cookie)).data[0].name,custom.name);
 console.log('Story and battle smoke checks passed.');
+// Economy smoke: market visibility, location, stock, quoted price, balances,
+// inventory, idempotency, stale quote, sale and GM blocking.
+const marketPath=path+'/economy';
+const marketDraft={locationId:aa.data.id,factionId:null,name:'Test mineral',category:'Materials',basePrice:10,stock:100,targetStock:100,modifier:100,blackMarket:false,blocked:false,visible:true,eventNote:''};
+assert.equal((await req(marketPath+'/listings','POST',{revision:0,listing:marketDraft},player.cookie)).status,403);
+const market=await req(marketPath+'/listings','POST',{revision:0,listing:marketDraft},a.cookie);assert.equal(market.status,201);
+const hiddenMarket=await req(marketPath+'/listings','POST',{revision:0,listing:{...marketDraft,name:'SECRET ITEM',visible:false}},a.cookie);assert.equal(hiddenMarket.status,201);
+const getMarket=async()=> (await req(marketPath,'GET',undefined,player.cookie)).data.listings.find(x=>x.id===market.data.id);
+assert.equal((await req(marketPath,'GET',undefined,player.cookie)).data.listings.some(x=>x.id===hiddenMarket.data.id),false);
+const {quoteTrade}=await import('../dist/server/shared/economy.js');
+let m=await getMarket();
+const buy={requestId:randomUUID(),listingId:m.id,revision:m.revision,store:pc.data.id,side:'buy',quantity:2,unitPrice:quoteTrade(m,'buy',2).unitPrice,itemId:null};
+assert.equal((await req(marketPath+'/trades','POST',buy,player.cookie)).status,400); // ship elsewhere
+assert.equal((await req(path+'/ships/'+spacecraft.data.id,'PATCH',{ship:shipBody,revision:3},a.cookie)).status,200);
+assert.equal((await req(marketPath+'/trades','POST',{...buy,store:'treasury'},player.cookie)).status,403);
+assert.equal((await req(marketPath+'/trades','POST',{...buy,unitPrice:1},player.cookie)).status,409);
+const beforeBalance=(await req(path+'/bank','GET',undefined,player.cookie)).data.accounts.find(x=>x.id===pc.data.id).balance;
+const bought=await req(marketPath+'/trades','POST',buy,player.cookie);assert.equal(bought.status,201);
+assert.equal((await req(marketPath+'/trades','POST',buy,player.cookie)).status,200);
+assert.equal((await req(marketPath+'/trades','POST',{...buy,requestId:randomUUID()},player.cookie)).status,409);
+assert.equal((await getMarket()).stock,98);
+assert.equal((await req(path+'/bank','GET',undefined,player.cookie)).data.accounts.find(x=>x.id===pc.data.id).balance,beforeBalance-bought.data.total);
+const boughtItem=(await req(path+'/inventory','GET',undefined,player.cookie)).data.items.find(x=>x.name===marketDraft.name);
+assert.equal(boughtItem.quantity,2);
+m=await getMarket();
+const sell={requestId:randomUUID(),listingId:m.id,revision:m.revision,store:pc.data.id,side:'sell',quantity:1,unitPrice:quoteTrade(m,'sell',1).unitPrice,itemId:boughtItem.id};
+assert.equal((await req(marketPath+'/trades','POST',sell,player.cookie)).status,201);
+assert.equal((await getMarket()).stock,99);
+assert.equal((await req(path+'/inventory','GET',undefined,player.cookie)).data.items.find(x=>x.id===boughtItem.id).quantity,1);
+m=await getMarket();
+assert.equal((await req(marketPath+'/listings/'+m.id,'PATCH',{revision:m.revision,listing:{...marketDraft,stock:99,blocked:true}},a.cookie)).status,200);
+m=await getMarket();
+assert.equal((await req(marketPath+'/trades','POST',{...buy,revision:m.revision,requestId:randomUUID()},player.cookie)).status,400);
+assert.equal((await req(marketPath,'GET',undefined,player.cookie)).data.trades.length,2);
+console.log('Economy smoke checks passed.');
+
 assert.equal((await req('/auth/logout','POST',undefined,player.cookie)).status,200);
 assert.equal((await req('/auth/me','GET',undefined,player.cookie)).status,401);
 console.log('Integration smoke passed');

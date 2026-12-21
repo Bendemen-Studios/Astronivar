@@ -12,7 +12,7 @@ const pageCursor=z.string().regex(/^[1-9]\d{0,19}$/).optional();
 const refOf=(id:string|null)=>id??'treasury';
 const characterId=(ref:string)=>ref==='treasury'?null:ref;
 type LockedStore={ref:string;name:string;ownerId:string|null;status:string;balance:number};
-async function transaction<T>(campaignId:string,work:(conn:PoolConnection,treasury:number)=>Promise<T>):Promise<T>{
+export async function transaction<T>(campaignId:string,work:(conn:PoolConnection,treasury:number)=>Promise<T>):Promise<T>{
  const conn=await pool.getConnection();
  try{
   await conn.beginTransaction();
@@ -21,18 +21,18 @@ async function transaction<T>(campaignId:string,work:(conn:PoolConnection,treasu
   const result=await work(conn,Number(c[0].treasury));await conn.commit();return result;
  }catch(e){await conn.rollback();throw e;}finally{conn.release();}
 }
-async function lockedStore(conn:PoolConnection,c:Campaign,ref:string,treasury:number):Promise<LockedStore>{
+export async function lockedStore(conn:PoolConnection,c:Campaign,ref:string,treasury:number):Promise<LockedStore>{
  if(ref==='treasury')return {ref,name:'Campaign treasury',ownerId:null,status:'shared',balance:treasury};
  const chars=await conn.query('SELECT id,name,owner_id,status FROM characters WHERE campaign_id=? AND id=? FOR UPDATE',[c.id,ref]);
  if(!chars.length)throw new AssetError(404,'Account not found');
  const wallet=await conn.query('SELECT balance FROM character_wallets WHERE campaign_id=? AND character_id=? FOR UPDATE',[c.id,ref]);
  return {ref,name:chars[0].name,ownerId:chars[0].owner_id,status:chars[0].status,balance:Number(wallet[0]?.balance??0)};
 }
-async function writeBalance(conn:PoolConnection,c:Campaign,ref:string,balance:number){
+export async function writeBalance(conn:PoolConnection,c:Campaign,ref:string,balance:number){
  if(ref==='treasury')await conn.query('UPDATE campaigns SET treasury=? WHERE id=?',[balance,c.id]);
  else await conn.query('INSERT INTO character_wallets(character_id,campaign_id,balance) VALUES (?,?,?) ON DUPLICATE KEY UPDATE balance=VALUES(balance)',[ref,c.id,balance]);
 }
-async function stores(u:User,c:Campaign):Promise<AssetStore[]>{
+export async function stores(u:User,c:Campaign):Promise<AssetStore[]>{
  const rows=await query('SELECT ch.id,ch.name,ch.owner_id,ch.status,COALESCE(w.balance,0) AS balance FROM characters ch LEFT JOIN character_wallets w ON w.character_id=ch.id WHERE ch.campaign_id=? AND (?=TRUE OR (ch.owner_id=? AND ?=TRUE)) ORDER BY ch.status,ch.name',[c.id,canManage(c.role),u.id,c.role==='player']);
  const shared={ownerId:null,status:'shared'};
  return [{id:'treasury',name:'Campaign treasury',status:'shared',balance:c.treasury,canSpend:canUseStore(c.role,u.id,shared,'treasury'),canReceive:canReceiveStore(c.role,u.id,shared,'treasury')},...rows.map((r:any)=>({id:r.id,name:r.name,status:r.status,balance:Number(r.balance),canSpend:canUseStore(c.role,u.id,{ownerId:r.owner_id,status:r.status},r.id),canReceive:canReceiveStore(c.role,u.id,{ownerId:r.owner_id,status:r.status},r.id)}))];
@@ -40,11 +40,11 @@ async function stores(u:User,c:Campaign):Promise<AssetStore[]>{
 function creditRow(r:any):CreditTransaction{return {id:String(r.id),kind:r.kind,fromRef:r.from_ref,toRef:r.to_ref,fromName:r.from_name,toName:r.to_name,amount:Number(r.amount),fromBalance:r.from_balance===null?null:Number(r.from_balance),toBalance:r.to_balance===null?null:Number(r.to_balance),note:r.note,actor:r.actor,createdAt:r.created_at};}
 function itemRow(r:any):InventoryItem{return {id:r.id,storeRef:refOf(r.character_id),name:r.name,category:r.category,description:r.description,quantity:Number(r.quantity),equipped:Number(r.equipped),unitValue:Number(r.unit_value),revision:Number(r.revision)};}
 function eventRow(r:any):InventoryEvent{return {id:String(r.id),action:r.action,itemName:r.item_name,quantity:Number(r.quantity),fromRef:r.from_ref,toRef:r.to_ref,actor:r.actor,createdAt:r.created_at,details:typeof r.details==='string'?JSON.parse(r.details):r.details};}
-async function lockItem(conn:PoolConnection,c:Campaign,id:string){
+export async function lockItem(conn:PoolConnection,c:Campaign,id:string){
  const rows=await conn.query('SELECT * FROM inventory_items WHERE campaign_id=? AND id=? FOR UPDATE',[c.id,id]);
  if(!rows.length)throw new AssetError(404,'Item not found');return itemRow(rows[0]);
 }
-async function logInventory(conn:PoolConnection,c:Campaign,u:User,item:InventoryItem,action:InventoryEvent['action'],from:string|null,to:string|null,quantity:number,details:Record<string,unknown>){
+export async function logInventory(conn:PoolConnection,c:Campaign,u:User,item:InventoryItem,action:InventoryEvent['action'],from:string|null,to:string|null,quantity:number,details:Record<string,unknown>){
  await conn.query('INSERT INTO inventory_events(campaign_id,actor_id,item_id,item_name,action,from_ref,to_ref,quantity,details) VALUES (?,?,?,?,?,?,?,?,?)',[c.id,u.id,item.id,item.name,action,from,to,quantity,JSON.stringify(details)]);
 }
 export function registerAssetRoutes(app:Express,ctx:Context){

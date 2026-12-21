@@ -1,4 +1,4 @@
-# Living Galaxy — Campaign Command v0.5.0
+# Living Galaxy — Campaign Command v0.6.0
 
 Een zelfstandige Nederlandse/Engelse webapp voor een permanente tabletop
 space-opera-campagne, ontworpen voor zelfhosting. Compatibel met elke eigen
@@ -328,7 +328,7 @@ voer hem nooit uit op de productiedatabase.
 
 De modulelijst is een roadmap, niet een verzameling werkende modules.
 v0.2 personages en dobbelstenen (beschikbaar); v0.3 inventaris en bankieren (beschikbaar); v0.4 kaart
-en schepen (beschikbaar); v0.5 missies, facties, NPC’s, gevechten, battlemap, tafelweergave en geschiedenis (beschikbaar); v0.6 economie en handel;
+en schepen (beschikbaar); v0.5 missies, facties, NPC’s, gevechten, battlemap, tafelweergave en geschiedenis (beschikbaar); v0.6 economie en handel (beschikbaar);
 v0.7 bedrijven en personeel; v0.8 uitgebreide wereldtijdlijn en nieuws;
 v0.9 huisregels, GM-tools en back-ups; v2.x stations, kolonies, vloot,
 politiek, oorlog, onderzoek en crafting; v3.0 nalatenschap.
@@ -493,3 +493,50 @@ bestaande inventaris of schepen.
 publieke projecties en importparser. `node tests/smoke.mjs` is uitgebreid
 met API- en toegangscontrole; voer dit alleen uit tegen een aparte MariaDB
 testdatabase. Test voice/video afzonderlijk op echte apparaten met HTTPS/TURN.
+
+
+## v0.6 – Galactic Economy Update
+
+Open **Economie** of **Handel** (NL/EN). Migratie 007 maakt twee tabellen aan;
+oude campagnes blijven behouden. Maak voor een upgrade een databasebackup.
+
+1. Maak locaties en routes in Galaxykaart, en koppel spelers aan actieve
+   personages en schepen. De GM kan bestaande locaties gebruiken.
+2. Voeg als GM een marktaanbod per locatie toe: naam, categorie, basisprijs,
+   voorraad, normale voorraad en optioneel een factie. Kies een grondstofsjabloon
+   of eigen goederen. Dezelfde naam en categorie op andere locaties kunnen als
+   afzetmarkt dienen. Een zwarte markt kan een apart aanbod hebben.
+3. De GM kan een gebeurtenisnotitie, prijsfactor (25–400%), voorraad,
+   zichtbaarheid of handelsblokkade instellen. Zwarte markten zijn optioneel
+   zichtbaar; verborgen locaties of verborgen facties blijven GM-only.
+4. Koop met een eigen actief personage; het moet eigenaar of bemanningslid zijn
+   van een actief/aangemeerd schip op de marktlocatie. GM kan die locatie-eis
+   omzeilen en de campagnekas gebruiken. Verkoop ongebruikte goederen met exact
+   dezelfde naam/categorie uit dezelfde opslag.
+5. Vergelijk bestemmingen en bestaande actieve routes in Handel. Reizen gaat
+   via Ruimteschepen zoals in v0.4. Er is geen automatische vrachtverplaatsing
+   tussen afzonderlijke inventarissen of automatische laadcontrole.
+6. Credits, voorraad, inventaris, transactiegeschiedenis en banklog veranderen
+   samen in één databasetransactie; een verouderde revisie of prijs wordt
+   geweigerd. Spelers zien alleen eigen handelsgeschiedenis; toeschouwers lezen
+   openbare aanbiedingen. De verkoopprijs ligt onder de koopprijs. De prijs
+   hangt af van schaarste, groepsreputatie, gebeurtenisfactor, markttype en
+   handelsvolume. Er is geen automatische dag-/tijdsimulatie: de GM bepaalt
+   gebeurtenissen en aanvulling van de marktvoorraad. Zwarte markten zijn een
+   markttype; automatische smokkelcontroles en douane zijn nog niet inbegrepen.
+
+### Upgrade op Pterodactyl
+
+Stop de server, maak een databasebackup en werk de bestaande installatie bij:
+
+```bash
+git pull --ff-only
+npm ci --include=dev
+npm run build
+npm start
+```
+
+Migratie 007 wordt bij het starten toegepast. Gebruik de bestaande .env en
+database. Test eerst met een aparte database. `npm test` draait de unit-tests;
+`node tests/smoke.mjs` vereist een draaiende geïsoleerde testinstallatie en
+ADMIN_EMAIL/ADMIN_PASSWORD. De smoke-test maakt blijvende testrecords aan.
