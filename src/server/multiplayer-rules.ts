@@ -42,7 +42,9 @@ export function generateMission(week:Week):GlobalMission{
  return {...week,title:m[0],narrative:m[1]+' '+modifiers[h[0]%modifiers.length],objectives:[...m[2]]};
 }
 export const normalize=(s:string|undefined|null)=>(s||'').normalize('NFKC').trim().replace(/\s+/g,' ').toLocaleLowerCase('en-US');
-export function sameContinuity(a:Timeline,b:Timeline){return !!normalize(a.continuity)&&normalize(a.continuity)===normalize(b.continuity);}
+// The old default name and its replacement refer to the same shared timeline.
+const normalizedContinuity=(s:string)=>{const n=normalize(s);return n==='living galaxy prime'?'astronivar prime':n;};
+export function sameContinuity(a:Timeline,b:Timeline){return !!normalizedContinuity(a.continuity)&&normalizedContinuity(a.continuity)===normalizedContinuity(b.continuity);}
 export function timelineMatch(a:Timeline,b:Timeline){return sameContinuity(a,b)&&!!normalize(a.era)&&!!normalize(a.date)&&normalize(a.era)===normalize(b.era)&&normalize(a.date)===normalize(b.date);}
 export function locationMatch(a:Timeline,b:Timeline){return !!normalize(a.location)&&normalize(a.location)===normalize(b.location);}
 export function meetingPlayable(a:Timeline,b:Timeline,agreed:Timeline){return timelineMatch(a,b)&&timelineMatch(a,agreed)&&locationMatch(a,b)&&locationMatch(a,agreed);}

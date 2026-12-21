@@ -29,7 +29,7 @@ async function checkout(db:PoolConnection,row:any,user:User){
   row.customer_id=c.id;await db.query('UPDATE campaign_billing SET customer_id=? WHERE campaign_id=?',[c.id,row.campaign_id]);
  }
  if(!row.first_payment_id){
-  const p=await mollie('/payments','POST',{amount:amount(tier),customerId:row.customer_id,sequenceType:'first',description:'Living Galaxy - '+TIERS[tier].name+' monthly',redirectUrl:origin()+'/?billing='+row.campaign_id,webhookUrl:webhook(),metadata:metadata(row)},attempt+'-first');
+  const p=await mollie('/payments','POST',{amount:amount(tier),customerId:row.customer_id,sequenceType:'first',description:'Astronivar - '+TIERS[tier].name+' monthly',redirectUrl:origin()+'/?billing='+row.campaign_id,webhookUrl:webhook(),metadata:metadata(row)},attempt+'-first');
   row.first_payment_id=p.id;row.checkout_url=checkoutUrl(p._links?.checkout?.href);
   await db.query('UPDATE campaign_billing SET first_payment_id=?,checkout_url=? WHERE campaign_id=?',[row.first_payment_id,row.checkout_url,row.campaign_id]);
  }
@@ -59,7 +59,7 @@ async function applyPayment(id:string){
   const paid=Date.parse(p.paidAt||'');if(!Number.isFinite(paid))throw new AssetError(502,'Invalid payment timestamp');
   const until=addMonthUTC(Math.max(paid,Number(row.paid_until)||0));
   if(p.id===row.first_payment_id&&!row.subscription_id&&row.state!=='cancelled'){
-   const sub=await mollie('/customers/'+row.customer_id+'/subscriptions','POST',{amount:amount(row.tier),interval:'1 month',startDate:new Date(until).toISOString().slice(0,10),description:'Living Galaxy - '+TIERS[row.tier as PaidTier].name,webhookUrl:webhook(),metadata:metadata(row)},attempt+'-subscription');
+   const sub=await mollie('/customers/'+row.customer_id+'/subscriptions','POST',{amount:amount(row.tier),interval:'1 month',startDate:new Date(until).toISOString().slice(0,10),description:'Astronivar - '+TIERS[row.tier as PaidTier].name,webhookUrl:webhook(),metadata:metadata(row)},attempt+'-subscription');
    row.subscription_id=sub.id;
   }
   await db.query('INSERT INTO campaign_payments(payment_id,campaign_id,attempt_id,paid_at,expires_at) VALUES(?,?,?,?,?)',[p.id,cid,attempt,paid,until]);

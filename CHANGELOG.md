@@ -1,4 +1,8 @@
 # Changelog
+## 0.11.2
+- Rebrand the original tabletop universe, client, AI prompts, and new payment descriptions to Astronivar.
+- Preserve existing deployment, database, payment metadata, deterministic seeds, and multiplayer links; migration 015 renames the default shared continuity.
+
 ## 0.11.1
 - Rename the corporate antagonist to Petrovski Industrial across original lore, the AI GM and bundled ship catalog.
 - Migration 014 updates existing faction names and the unmodified Drift Consortium description without deleting campaign data.

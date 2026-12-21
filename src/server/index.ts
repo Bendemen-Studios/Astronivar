@@ -198,5 +198,5 @@ startGlobalMissions();
 startBusinessAutomation(notify);
 await query('DELETE FROM sessions WHERE expires_at<=UTC_TIMESTAMP()');
 const cleanup=setInterval(()=>void query('DELETE FROM sessions WHERE expires_at<=UTC_TIMESTAMP()').catch(console.error),3600000);cleanup.unref();
-server.listen(port,'0.0.0.0',()=>console.log('Living Galaxy listening on '+port));
+server.listen(port,'0.0.0.0',()=>console.log('Astronivar listening on '+port));
 for(const signal of ['SIGINT','SIGTERM'])process.on(signal,()=>{clearInterval(cleanup);io.close(()=>{void pool.end().then(()=>process.exit(0));});});

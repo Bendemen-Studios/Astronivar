@@ -1,5 +1,5 @@
 export const universe={
- name:'Living Galaxy',era:'The Network Age',date:'342 AC',location:'Veyra Station',
+ name:'Astronivar',era:'The Network Age',date:'342 AC',location:'Veyra Station',
  premise:'342 years After Concord (AC), the treaty that established interstellar cooperation, the Petrovski Industrial controls the interstellar relay infrastructure. Independent crews decide whether to resist its corporate monopoly, negotiate with it, or build their own future.',
  factions:[
   {name:'Petrovski Industrial',affiliation:'Antagonist',description:'A predatory interstellar megacorporation controlling navigation relays, credit clearing and planetary utilities. Its Compliance Fleet enforces exclusive contracts and debt laws.'},

@@ -1,8 +1,12 @@
-# Living Galaxy — Campaign Command v0.11.1
+# Astronivar — Campaign Command v0.11.2
 
 Een zelfstandige Nederlandse/Engelse webapp voor een permanente tabletop
 space-opera-campagne, ontworpen voor zelfhosting. Compatibel met elke eigen
 campagnetijdlijn; officiële spelregels blijven extern. Een oorspronkelijk sciencefiction-universum met eigen facties, locaties en catalogus.
+
+## v0.11.2 — Astronivar
+
+Living Galaxy has been renamed Astronivar. The existing repository, VPS directory, PM2 process, database credentials, cookie configuration, payment identifiers and deterministic world/mission seeds are deliberately unchanged. Migration 015 renames the default shared continuity in campaign profiles and existing multiplayer links; other campaign timelines and historical records remain unchanged.
 
 ## v0.11.1 — Petrovski Industrial
 
@@ -228,7 +232,7 @@ De optionele compose-file kan een lokale database starten:
 1. Log in als administrator.
 2. Maak een campagne met zelfgekozen naam, tijdperk en galactische datum.
    Het formulier bevat bewerkbare startvoorstellen voor een alternatieve
-   Living Galaxy-tijdlijn in 342 AC.
+   Astronivar-tijdlijn in 342 AC.
 3. Maak spelersaccounts via Accounts en voeg ze via Deelnemers toe aan
    een campagne. Geef minimaal één account de rol GM indien je het
    campagnebeheer wilt delegeren.
@@ -276,7 +280,7 @@ kunnen hun eigen actieve blad, notities en waarden aanpassen. Gepensioneerde
 of overleden personages worden bewaard en zijn alleen door een GM te wijzigen.
 Een revisienummer voorkomt dat gelijktijdige bewerkingen elkaar overschrijven.
 De standaardwaarden 10 gezondheid, 10 maximale belasting en 0 XP zijn
-voorstellen, bewerkbare Living Galaxy-startwaarden.
+voorstellen, bewerkbare Astronivar-startwaarden.
 
 Gebruik Dobbelstenen en vul bijv. `2d6+1d8-2` in. Ondersteund:
 d2, d4, d6, d8, d10, d12, d20, d100; maximaal 50 dobbelstenen per worp
@@ -289,7 +293,7 @@ worden op elke API-aanroep gecontroleerd.
 
 ### D20 and physical dice
 
-Living Galaxy uses 1d20 + a chosen skill modifier against a difficulty class
+Astronivar uses 1d20 + a chosen skill modifier against a difficulty class
 (DC 10 easy, 15 standard, 20 hard). The GM or AI GM interprets the outcome.
 Other numeric dice remain available for damage and other effects. Physical
 rolls are entered in formula order and marked manual; the server does not
@@ -705,7 +709,7 @@ Kies anders een bereikbare private LAN-/VPN-/Docker-host en beperk toegang
 tot de appserver. Zie https://docs.ollama.com/faq en
 https://docs.ollama.com/api/audio-transcriptions.
 
-Voeg in de bestaande .env van Living Galaxy toe:
+Voeg in de bestaande .env van Astronivar toe:
 
 ```dotenv
 NOTETAKER_PROVIDER=ollama
@@ -730,7 +734,7 @@ Handmatige notities werken ook zonder Ollama.
    actief tijdens navigatie binnen dezelfde campagne; laat het tabblad open.
 3. De browser neemt fragmenten van ca. twee minuten op en zet ze om in
    16 kHz mono PCM WAV; de server stuurt ze naar de ingestelde Ollama-host.
-   Audio wordt niet als bestand opgeslagen door Living Galaxy; onverwerkte
+   Audio wordt niet als bestand opgeslagen door Astronivar; onverwerkte
    audio is tijdelijk in het browsergeheugen. Transcriptie blijft privé in
    de database. Bij fouten pauzeert de opname; verwerk opnieuw of gooi de
    wachtrij weg. Bij herladen/sluiten gaan nog niet verwerkte clips verloren.

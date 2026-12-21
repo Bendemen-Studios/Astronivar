@@ -30,3 +30,11 @@ test('all original faction presets are valid and visible',()=>{
 
 import {rollDice,d20Check} from '../src/server/dice.js';
 test('d20 checks compare total to difficulty and reject damage dice',()=>{assert.deepEqual(d20Check(rollDice('1d20+3',()=>12),15),{difficulty:15,passed:true});assert.equal(d20Check(rollDice('1d20-1',()=>10),10).passed,false);assert.throws(()=>d20Check(rollDice('2d6',()=>3),10));});
+
+test('Astronivar preserves the original default multiplayer continuity',()=>{
+ const previous={continuity:' Living Galaxy Prime ',era:'The Network Age',date:'342 AC',location:'Veyra Station'};
+ const renamed={...previous,continuity:'Astronivar Prime'};
+ assert.ok(meetingPlayable(previous,renamed,previous));
+ assert.ok(!timelineMatch(previous,{...renamed,continuity:'Custom timeline'}));
+ assert.equal(universe.name,'Astronivar');
+});
