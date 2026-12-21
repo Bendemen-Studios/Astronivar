@@ -1,4 +1,5 @@
 import {eur,type PaidTier} from '../shared/plans.js';
+import {fromStoredTier} from './billing-tier-storage.js';
 import {AssetError} from './asset-rules.js';
 const key=()=>process.env.MOLLIE_API_KEY?.trim()||'';
 export const providerMode=()=>key().startsWith('test_')?'test':'live';
@@ -12,7 +13,8 @@ export async function mollie(path:string,method='GET',body?:unknown,idempotency?
 }
 export const amount=(tier:PaidTier)=>({currency:'EUR',value:eur(tier)});
 export function validPayment(p:any,row:any){
- return p&&p.status==='paid'&&p.customerId===row.customer_id&&p.amount?.currency==='EUR'&&p.amount?.value===eur(row.tier)&&
+ const tier=fromStoredTier(row.tier);
+ return !!tier&&p&&p.status==='paid'&&p.customerId===row.customer_id&&p.amount?.currency==='EUR'&&p.amount?.value===eur(tier)&&
  p.mode===row.provider_mode&&p.mode===providerMode()&&
  !(Number(p.amountRefunded?.value||0)>0)&&!(Number(p.amountChargedBack?.value||0)>0)&&
  ((p.id===row.first_payment_id&&p.sequenceType==='first')||(row.subscription_id&&p.subscriptionId===row.subscription_id&&p.sequenceType==='recurring'));

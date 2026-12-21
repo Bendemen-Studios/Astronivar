@@ -34,7 +34,7 @@ test('d20 combat uses attack total, defense, critical damage, range, line of sig
 });
 test('automatic mode remains unavailable for free or oversized campaigns',()=>{
  const gm={user_id:'gm',role:'gm'},players=Array.from({length:9},(_,i)=>({user_id:String(i),role:'player'}));
- assert.equal(automaticAllowed('free','automatic',[gm]),false);assert.equal(automaticAllowed('hyperspace','automatic',[gm,...players]),false);assert.equal(automaticAllowed('hyperspace','automatic',[gm,...players.slice(0,8)]),true);
+ assert.equal(automaticAllowed('free','automatic',[gm]),false);assert.equal(automaticAllowed('voyager','automatic',[gm,...players]),false);assert.equal(automaticAllowed('voyager','automatic',[gm,...players.slice(0,8)]),true);
 });
 test('migration uses additive MariaDB compatible tables with no generated columns',()=>{
  const sql=readFileSync(new URL('../migrations/013_galactic_world.sql',import.meta.url),'utf8');const statements=sql.split(';').map(s=>s.trim()).filter(Boolean);assert.equal(statements.length,4);for(const q of statements){assert.match(q,/^CREATE TABLE IF NOT EXISTS/);assert.match(q,/ENGINE=InnoDB DEFAULT CHARSET=utf8mb4$/);assert.doesNotMatch(q,/ALTER TABLE|DROP TABLE|GENERATED ALWAYS/i);}

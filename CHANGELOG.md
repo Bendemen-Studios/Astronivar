@@ -1,4 +1,8 @@
 # Changelog
+## 0.11.3
+- Neutral terminology for archived symbol rolls in history, live sessions and shared table display; no change to stored records or d20 play.
+- Neutral campaign tier IDs in the client and API; legacy database identifiers remain isolated at the persistence boundary for existing subscriptions.
+
 ## 0.11.2
 - Rebrand the original tabletop universe, client, AI prompts, and new payment descriptions to Astronivar.
 - Preserve existing deployment, database, payment metadata, deterministic seeds, and multiplayer links; migration 015 renames the default shared continuity.
@@ -83,13 +87,13 @@
 - Migratie 003 registreert bestaande kas-saldi en voegt vier tabellen toe.
 
 ## 0.2.2
-- Historische fysieke symboolworpen registreren met symbooltellers, Force-only en lege resultaten.
+- Historische fysieke symboolworpen registreren met symbooltellers, bijzondere en lege resultaten.
 - Fysieke standaarddobbelstenen invoeren met validatie per oog en formule.
 - Onderscheid digitaal/handmatig in de geschiedenis; geen migratie nodig.
 
 ## 0.2.1
 - Historische narratieve dobbeltypen met aparte pool en standaarddobbelstenen als tweede modus.
-- Automatische netto-uitkomst en afzonderlijke Triumph, Despair, Light en Dark Side.
+- Automatische netto-uitkomst en afzonderlijke historische symbooluitkomsten.
 - Individuele dobbelresultaten en gedeelde/private historie, compatibel met oude numerieke worpen.
 - Geen databasemigratie vereist.
 

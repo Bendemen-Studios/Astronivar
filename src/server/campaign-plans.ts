@@ -7,12 +7,13 @@ import {pool} from './db.js';
 import {transaction} from './asset-routes.js';
 import {AssetError} from './asset-rules.js';
 import {planState,validateMember} from './plan-db.js';
-import {TIERS,type PaidTier,type PlanView} from '../shared/plans.js';
+import {TIERS,type PlanView} from '../shared/plans.js';
 import {addMonthUTC,fits} from './plan-rules.js';
 import {billingEnabled,providerMode,mollie,amount,validPayment,checkoutUrl} from './mollie.js';
 import type {Campaign,User} from '../shared/model.js';
 import type {PoolConnection} from 'mariadb';
-const paidTier=z.enum(['adventure','hyperspace','star_cruiser','death_star']);
+import {fromStoredTier,requireStoredTier,toStoredTier} from './billing-tier-storage.js';
+const paidTier=z.enum(['adventure','voyager','navigator','constellation']);
 const token=z.string().regex(/^[a-f0-9]{48}$/);
 const route=(fn:(req:Request,res:Response)=>Promise<void>)=>(req:Request,res:Response,next:NextFunction)=>void fn(req,res).catch(next);
 type Ctx={requireUser:(req:Request)=>Promise<User>;campaign:(u:User,id:string)=>Promise<Campaign>;notify:(id:string)=>Promise<void>};
@@ -23,7 +24,7 @@ async function owner(db:PoolConnection,id:string,user:User){
  const rows=await db.query('SELECT created_by FROM campaigns WHERE id=?',[id]);return rows[0]?.created_by===user.id||user.isAdmin;
 }
 async function checkout(db:PoolConnection,row:any,user:User){
- const attempt=row.attempt_id,tier=row.tier as PaidTier;
+ const attempt=row.attempt_id,tier=requireStoredTier(row.tier);
  if(!row.customer_id){
   const c=await mollie('/customers','POST',{name:user.name,email:user.email,metadata:metadata(row)},attempt+'-customer');
   row.customer_id=c.id;await db.query('UPDATE campaign_billing SET customer_id=? WHERE campaign_id=?',[c.id,row.campaign_id]);
@@ -59,7 +60,7 @@ async function applyPayment(id:string){
   const paid=Date.parse(p.paidAt||'');if(!Number.isFinite(paid))throw new AssetError(502,'Invalid payment timestamp');
   const until=addMonthUTC(Math.max(paid,Number(row.paid_until)||0));
   if(p.id===row.first_payment_id&&!row.subscription_id&&row.state!=='cancelled'){
-   const sub=await mollie('/customers/'+row.customer_id+'/subscriptions','POST',{amount:amount(row.tier),interval:'1 month',startDate:new Date(until).toISOString().slice(0,10),description:'Astronivar - '+TIERS[row.tier as PaidTier].name,webhookUrl:webhook(),metadata:metadata(row)},attempt+'-subscription');
+   const sub=await mollie('/customers/'+row.customer_id+'/subscriptions','POST',{amount:amount(requireStoredTier(row.tier)),interval:'1 month',startDate:new Date(until).toISOString().slice(0,10),description:'Astronivar - '+TIERS[requireStoredTier(row.tier)].name,webhookUrl:webhook(),metadata:metadata(row)},attempt+'-subscription');
    row.subscription_id=sub.id;
   }
   await db.query('INSERT INTO campaign_payments(payment_id,campaign_id,attempt_id,paid_at,expires_at) VALUES(?,?,?,?,?)',[p.id,cid,attempt,paid,until]);
@@ -91,7 +92,8 @@ export function registerCampaignPlans(app:Express,ctx:Ctx){
  const limit=rateLimit({windowMs:60000,limit:15,standardHeaders:true,legacyHeaders:false});
  app.get('/api/billing/mine',route(async(req,res)=>{
   const u=await ctx.requireUser(req);
-  res.json(await pool.query('SELECT b.campaign_id AS campaignId,c.name AS campaignName,b.tier,b.state,b.paid_until AS paidUntil FROM campaign_billing b JOIN campaigns c ON c.id=b.campaign_id WHERE b.payer_id=? ORDER BY c.name',[u.id]));
+  const rows=await pool.query('SELECT b.campaign_id AS campaignId,c.name AS campaignName,b.tier,b.state,b.paid_until AS paidUntil FROM campaign_billing b JOIN campaigns c ON c.id=b.campaign_id WHERE b.payer_id=? ORDER BY c.name',[u.id]);
+  res.json(rows.map((r:any)=>({...r,tier:requireStoredTier(r.tier)})));
  }));
  app.post('/api/billing/mine/:id/cancel',limit,route(async(req,res)=>{
   const u=await ctx.requireUser(req),id=z.string().uuid().parse(req.params.id);await cancelBilling(id,u);await ctx.notify(id);res.json({ok:true});
@@ -114,7 +116,7 @@ export function registerCampaignPlans(app:Express,ctx:Ctx){
   const {u,c}=await guard(req),p=await planState(pool,c.id);
   const [cc]=await pool.query('SELECT created_by FROM campaigns WHERE id=?',[c.id]),isOwner=cc.created_by===u.id||u.isAdmin;
   const member=p.members.some(m=>m.user_id===u.id),b=p.billing;
-  const v:PlanView={tier:p.tier,mode:p.mode,aiAllowed:p.automatic,players:p.players,gms:p.gms,maxPlayers:TIERS[p.tier].players,overLimit:!fits(p.tier,p.members,p.mode),owner:isOwner,member,billingEnabled:billingEnabled(),testMode:providerMode()==='test',...(isOwner&&p.settings?.invite_code?{inviteCode:p.settings.invite_code}:{}),...(b?{billing:{tier:b.tier,state:b.state,paidUntil:Number(b.paid_until),canCancel:b.payer_id===u.id||u.isAdmin,canResume:b.payer_id===u.id&&b.state==='pending'}}:{})};
+  const v:PlanView={tier:p.tier,mode:p.mode,aiAllowed:p.automatic,players:p.players,gms:p.gms,maxPlayers:TIERS[p.tier].players,overLimit:!fits(p.tier,p.members,p.mode),owner:isOwner,member,billingEnabled:billingEnabled(),testMode:providerMode()==='test',...(isOwner&&p.settings?.invite_code?{inviteCode:p.settings.invite_code}:{}),...(b?{billing:{tier:requireStoredTier(b.tier),state:b.state,paidUntil:Number(b.paid_until),canCancel:b.payer_id===u.id||u.isAdmin,canResume:b.payer_id===u.id&&b.state==='pending'}}:{})};
   res.json(v);
  }));
  app.post(path+'/invite',route(async(req,res)=>{
@@ -145,10 +147,10 @@ export function registerCampaignPlans(app:Express,ctx:Ctx){
   await transaction(c.id,async db=>{
    const p=await planState(db,c.id);if(!p.members.some(m=>m.user_id===u.id&&m.role!=='spectator'))throw new AssetError(403,'Campaign participant required');
    const b=p.billing;
-   if(b?.state==='pending'){if(b.provider_mode!==providerMode()||b.payer_id!==u.id||b.tier!==tier)throw new AssetError(409,'A checkout is already pending');return;}
+   if(b?.state==='pending'){if(b.provider_mode!==providerMode()||b.payer_id!==u.id||fromStoredTier(b.tier)!==tier)throw new AssetError(409,'A checkout is already pending');return;}
    if(b&&(Number(b.paid_until)>Date.now()||b.state==='active'))throw new AssetError(409,'Cancel renewal and wait until the paid period ends before changing plans');
    await db.query('DELETE FROM campaign_billing WHERE campaign_id=?',[c.id]);
-   await db.query('INSERT INTO campaign_billing(campaign_id,attempt_id,payer_id,tier,provider_mode) VALUES(?,?,?,?,?)',[c.id,randomUUID(),u.id,tier,providerMode()]);
+   await db.query('INSERT INTO campaign_billing(campaign_id,attempt_id,payer_id,tier,provider_mode) VALUES(?,?,?,?,?)',[c.id,randomUUID(),u.id,toStoredTier(tier),providerMode()]);
   });
   const result=await transaction(c.id,async db=>{const [b]=await db.query('SELECT * FROM campaign_billing WHERE campaign_id=? FOR UPDATE',[c.id]);if(b?.payer_id!==u.id||b.state!=='pending')throw new AssetError(409,'Checkout changed');return checkout(db,b,u);});
   res.json(result);

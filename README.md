@@ -1,8 +1,12 @@
-# Astronivar — Campaign Command v0.11.2
+# Astronivar — Campaign Command v0.11.3
 
 Een zelfstandige Nederlandse/Engelse webapp voor een permanente tabletop
 space-opera-campagne, ontworpen voor zelfhosting. Compatibel met elke eigen
 campagnetijdlijn; officiële spelregels blijven extern. Een oorspronkelijk sciencefiction-universum met eigen facties, locaties en catalogus.
+
+## v0.11.3 — Branding cleanup
+
+The active game uses original science-fiction lore and d20 rules. Archived symbol rolls retain their data but are displayed using neutral terminology. The client and API use neutral tier IDs; a server-only storage adapter translates legacy database identifiers for existing subscriptions. No database or deployment settings change.
 
 ## v0.11.2 — Astronivar
 
@@ -505,7 +509,7 @@ spelwaarden. Eigen sjablonen kunnen worden geïmporteerd.
    Aan tafel staat ook het ontvangen geluid aanvankelijk uit; gebruik bij
    voorkeur één laptop/tablet met microfoon, camera en geluid voor de groep.
 4. Via Dobbelstenen kunnen spelers digitale worpen doen of echte worpen
-   invoeren (inclusief narratieve symbolen). Openbare worpen verschijnen
+   invoeren met standaard numerieke dobbelstenen. Openbare worpen verschijnen
    bij alle leden; GM-worpen blijven buiten het openbare overzicht.
 5. Tijdens het gesprek kunnen deelnemers hun personage, inventaris en andere
    modules openen zonder de media te beëindigen. De GM sluit de sessie voor

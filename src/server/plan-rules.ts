@@ -1,7 +1,9 @@
 import {TIERS,type Tier,type CampaignMode} from '../shared/plans.js';
+import {fromStoredTier} from './billing-tier-storage.js';
 import {AssetError} from './asset-rules.js';
-export function effectiveTier(row:{tier?:Tier;paid_until?:number;provider_mode?:string}|null,now=Date.now()):Tier{
- return row&&row.tier&&(row.provider_mode!=='test'||(process.env.MOLLIE_ALLOW_TEST==='true'&&process.env.MOLLIE_API_KEY?.startsWith('test_')))&&Object.hasOwn(TIERS,row.tier)&&Number(row.paid_until)>now?row.tier:'free';
+export function effectiveTier(row:{tier?:unknown;paid_until?:number;provider_mode?:string}|null,now=Date.now()):Tier{
+ const tier=fromStoredTier(row?.tier);
+ return row&&tier&&(row.provider_mode!=='test'||(process.env.MOLLIE_ALLOW_TEST==='true'&&process.env.MOLLIE_API_KEY?.startsWith('test_')))&&Number(row.paid_until)>now?tier:'free';
 }
 export type Seat={user_id:string;role:string;player_mode?:number|boolean};
 export function seats(rows:Seat[]){
