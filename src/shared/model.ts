@@ -22,7 +22,7 @@ export const moduleRegistry = [
  ['legacy','Nalatenschap','Legacy','3.0']
 ] as const;
 
-export const VERSION='0.2.0';
+export const VERSION='0.2.1';
 export type CharacterStatus='active'|'retired'|'deceased';
 export type Rating={name:string;value:number};
 export type Sheet={health:number;maxHealth:number;strain:number;maxStrain:number;attributes:Rating[];skills:Rating[];notes:string};
@@ -33,5 +33,14 @@ export const canPlay=(role:Role)=>role==='player'||canManage(role);
 export const canEditCharacter=(role:Role,userId:string,ownerId:string|null,status:CharacterStatus)=>canManage(role)||(role==='player'&&userId===ownerId&&status==='active');
 export type DieResult={sides:number;values:number[];sign:1|-1};
 export type DiceResult={groups:DieResult[];modifier:number;total:number};
-export type RollRecord=DiceResult & {id:string;actor:string;characterName:string|null;formula:string;note:string;visibility:'public'|'gm';createdAt:string};
+export const NARRATIVE_DICE=['boost','ability','proficiency','setback','difficulty','challenge','force'] as const;
+export type NarrativeDie=typeof NARRATIVE_DICE[number];
+export const NARRATIVE_SYMBOLS=['success','failure','advantage','threat','triumph','despair','light','dark'] as const;
+export type NarrativeSymbol=typeof NARRATIVE_SYMBOLS[number];
+export type NarrativePool=Record<NarrativeDie,number>;
+export type NarrativeCounts=Record<NarrativeSymbol,number>;
+export const emptyNarrativePool=():NarrativePool=>({boost:0,ability:0,proficiency:0,setback:0,difficulty:0,challenge:0,force:0});
+export type NarrativeResult={kind:'narrative';pool:NarrativePool;faces:{die:NarrativeDie;symbols:NarrativeSymbol[]}[];counts:NarrativeCounts;netSuccess:number;netAdvantage:number;check:'success'|'failure'|'force'};
+export type NumericResult=DiceResult & {kind:'numeric'};
+export type RollRecord=(NumericResult|NarrativeResult) & {id:string;actor:string;characterName:string|null;formula:string;note:string;visibility:'public'|'gm';createdAt:string};
 export type RollPage={items:RollRecord[];nextBefore:string|null};

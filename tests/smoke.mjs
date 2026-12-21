@@ -39,6 +39,16 @@ const rolled=await req(path+'/rolls','POST',{formula:'2d6+3',characterId:pc.data
 assert.equal(rolled.status,201);
 assert.ok(rolled.data.total>=5&&rolled.data.total<=15);
 assert.equal((await req(path+'/rolls','POST',{formula:'51d20'},player.cookie)).status,400);
+const narrative=await req(path+'/rolls','POST',{kind:'narrative',pool:{ability:2,difficulty:1,force:1},characterId:pc.data.id},player.cookie);
+assert.equal(narrative.status,201);assert.equal(narrative.data.kind,'narrative');assert.equal(narrative.data.faces.length,4);
+const history=await req(path+'/rolls','GET',undefined,player.cookie);
+assert.equal(history.data.items.find(x=>x.id===narrative.data.id).kind,'narrative');
+assert.equal(history.data.items.find(x=>x.id===rolled.data.id).kind,'numeric');
+assert.equal((await req(path+'/rolls','POST',{kind:'narrative',pool:{ability:30,force:21}},player.cookie)).status,400);
+const hiddenNarrative=await req(path+'/rolls','POST',{kind:'narrative',pool:{force:1},visibility:'gm'},a.cookie);
+assert.equal(hiddenNarrative.status,201);
+assert.equal((await req(path+'/rolls','GET',undefined,player.cookie)).data.items.some(x=>x.id===hiddenNarrative.data.id),false);
+
 const secret=await req(path+'/rolls','POST',{formula:'d20',visibility:'gm',note:'Secret roll'},a.cookie);
 assert.equal(secret.status,201);
 assert.equal((await req(path+'/rolls','GET',undefined,player.cookie)).data.items.some(x=>x.id===secret.data.id),false);

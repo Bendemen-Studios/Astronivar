@@ -2,9 +2,10 @@ import type {Express,Request,Response,NextFunction} from 'express';
 import {randomUUID} from 'node:crypto';
 import rateLimit from 'express-rate-limit';
 import {z} from 'zod';
-import {canManage,canPlay,canEditCharacter,type Campaign,type User,type Character,type CharacterDraft,type RollRecord} from '../shared/model.js';
+import {canManage,canPlay,canEditCharacter,type Campaign,type User,type Character,type CharacterDraft,type RollRecord,type NumericResult,type NarrativeResult,NARRATIVE_DICE} from '../shared/model.js';
 import {characterSchema,characterUpdateSchema} from './character-rules.js';
 import {rollDice,DiceError} from './dice.js';
+import {rollNarrative,narrativeFormula} from './narrative-dice.js';
 import {pool} from './db.js';
 type Context={
  requireUser:(req:Request)=>Promise<User>;
@@ -48,8 +49,13 @@ export function registerRpgRoutes(app:Express,ctx:Context){
   if(result.affectedRows!==1)ctx.fail(409,'Character changed; reopen before saving');
   const ch=await one(c,previous.id);await ctx.notify(c.id,true,ch.ownerId);if(previous.ownerId!==ch.ownerId&&previous.ownerId)await ctx.notify(c.id,true,previous.ownerId);res.json(ch);
  }));
- const rollSchema=z.object({formula:z.string().trim().min(1).max(120),note:z.string().trim().max(200).default(''),visibility:z.enum(['public','gm']).default('public'),characterId:z.string().uuid().nullable().default(null)});
- function rollRow(r:any):RollRecord{const result=json<{groups:RollRecord['groups'];modifier:number}>(r.result);return {id:String(r.id),actor:r.actor,characterName:r.character_name,formula:r.formula,note:r.note,visibility:r.visibility,createdAt:r.created_at,groups:result.groups,modifier:result.modifier,total:Number(r.total)};}
+ const commonRoll=z.object({note:z.string().trim().max(200).default(''),visibility:z.enum(['public','gm']).default('public'),characterId:z.string().uuid().nullable().default(null)});
+ const rollSchema=z.union([commonRoll.extend({kind:z.literal('narrative'),pool:z.object(Object.fromEntries(NARRATIVE_DICE.map(d=>[d,z.number().int().min(0).max(50).optional()]))).strict()}),commonRoll.extend({kind:z.literal('numeric').optional(),formula:z.string().trim().min(1).max(120)})]);
+ function rollRow(r:any):RollRecord{
+  const result=json<NumericResult|NarrativeResult>(r.result);
+  const base={id:String(r.id),actor:r.actor,characterName:r.character_name,formula:r.formula,note:r.note,visibility:r.visibility,createdAt:r.created_at};
+  return result.kind==='narrative'?{...base,...result}:{...base,kind:'numeric',groups:result.groups,modifier:result.modifier,total:Number(r.total)};
+ }
  app.get(path+'/rolls',route(async(req,res)=>{
   const {u,c}=await guard(req);const before=z.string().regex(/^[1-9]\d{0,19}$/).optional().parse(req.query.before);
   const rows=await query('SELECT CAST(r.id AS CHAR) AS id,r.character_name,r.formula,r.note,r.visibility,r.created_at,r.result,r.total,u.name AS actor FROM dice_rolls r JOIN users u ON r.actor_id=u.id WHERE r.campaign_id=? AND (r.visibility=\'public\' OR r.actor_id=? OR ?=TRUE) AND (? IS NULL OR r.id < CAST(? AS UNSIGNED)) ORDER BY r.id DESC LIMIT 51',[c.id,u.id,canManage(c.role),before??null,before??null]);
@@ -60,9 +66,11 @@ export function registerRpgRoutes(app:Express,ctx:Context){
   const {u,c}=await guard(req);if(!canPlay(c.role))ctx.fail(403,'Insufficient permissions');
   const b=rollSchema.parse(req.body);let ch:Character|null=null;
   if(b.characterId){ch=await one(c,b.characterId);if(!canEditCharacter(c.role,u.id,ch.ownerId,ch.status)||ch.status!=='active')ctx.fail(403,'Character unavailable');}
-  let result;try{result=rollDice(b.formula);}catch(e){if(e instanceof DiceError)ctx.fail(400,e.message);throw e;}
-  const insert=await query('INSERT INTO dice_rolls(campaign_id,actor_id,character_id,character_name,formula,result,total,note,visibility) VALUES (?,?,?,?,?,?,?,?,?)',[c.id,u.id,ch?.id??null,ch?.name??null,b.formula,JSON.stringify(result),result.total,b.note,b.visibility]);
+  let result:NumericResult|NarrativeResult;try{result=b.kind==='narrative'?rollNarrative(b.pool):{kind:'numeric',...rollDice(b.formula)};}catch(e){if(e instanceof DiceError)ctx.fail(400,e.message);throw e;}
+  const formula=result.kind==='narrative'?narrativeFormula(result.pool):b.kind==='narrative'?'':b.formula;
+  const total=result.kind==='narrative'?result.netSuccess:result.total;
+  const insert=await query('INSERT INTO dice_rolls(campaign_id,actor_id,character_id,character_name,formula,result,total,note,visibility) VALUES (?,?,?,?,?,?,?,?,?)',[c.id,u.id,ch?.id??null,ch?.name??null,formula,JSON.stringify(result),total,b.note,b.visibility]);
   await ctx.notify(c.id,b.visibility==='gm',u.id);
-  res.status(201).json({id:String(insert.insertId),actor:u.name,characterName:ch?.name??null,formula:b.formula,note:b.note,visibility:b.visibility,createdAt:new Date().toISOString(),...result});
+  res.status(201).json({id:String(insert.insertId),actor:u.name,characterName:ch?.name??null,formula,note:b.note,visibility:b.visibility,createdAt:new Date().toISOString(),...result});
  }));
 }

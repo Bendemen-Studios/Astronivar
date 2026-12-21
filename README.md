@@ -1,4 +1,4 @@
-# Living Galaxy — Campaign Command v0.2.0
+# Living Galaxy — Campaign Command v0.2.1
 
 Een zelfstandige Nederlandse/Engelse webapp voor een permanente tabletop
 space-opera-campagne, ontworpen voor zelfhosting. Compatibel met elke eigen
@@ -110,9 +110,33 @@ Een nieuwe live-worp ververst de eerste pagina; eerdere worpen blijven
 bewaard en kunnen opnieuw geladen worden. Rollen en campagnetoegang
 worden op elke API-aanroep gecontroleerd.
 
-Het systeem is onafhankelijk van officiële regelboeken: er is geen
-geautomatiseerde interpretatie van speciale verhaaldobbelstenen,
-talenten, gevechten of XP-kosten. Vul je eigen regels handmatig in.
+### Star Wars RPG-dobbelstenen (v0.2.1)
+
+De dobbelsteenpagina opent standaard in Star Wars RPG-modus. Stel de pool
+handmatig samen met de zeven kleuren (Boost, Ability, Proficiency, Setback,
+Difficulty, Challenge en Force), tot gezamenlijk 50 dobbelstenen.
+Schakel naar **Gewone dobbelstenen** voor reguliere numerieke formules.
+
+De server bepaalt alle individuele uitkomsten. De interface toont netto
+Success/Failure en Advantage/Threat; Triumph en Despair tellen ook mee
+voor de slagingsuitkomst, maar hun bijzondere gevolgen blijven afzonderlijk
+zichtbaar. Light Side en Dark Side worden los geteld. Een Force-only worp
+heeft geen geslaagd/mislukt-status. De GM bepaalt de gevolgen in het verhaal.
+Beide worptypen worden opgeslagen in dezelfde bestaande JSON-kolom met
+een type-aanduiding; oude numerieke worpen blijven leesbaar. Er is geen
+nieuwe migratie of extra afhankelijkheid nodig voor v0.2.1.
+
+Referenties voor de functionele waarschijnlijkheidsverdeling en afhandeling:
+- [Fantasy Flight Games – Under a Black Sun (quickstart)](https://images-cdn.fantasyflightgames.com/ffg_content/StarWarsRPG/edge-of-the-empire/adventures/Under%20a%20Black%20Sun%20LoRes.pdf#page=5)
+- [Dobbelsteenreferentie (v12, 2012)](https://rockwallgamingclub.weebly.com/uploads/8/5/1/1/8511896/sw-eote-reference-sheets.pdf#page=3)
+- [Force-dobbelsteenkansen](https://dice.cenix.dk/starwars)
+- [Moeilijkheidsdobbelsteen – uitslagen](https://rpg.stackexchange.com/questions/163405/no-setback-die-to-reduce)
+
+De implementatie gebruikt eigen CSS-vormen en tekstlabels, zonder officiële
+symboolafbeeldingen of overgenomen regelboektekst. De applicatie is een
+campagne-assistent: automatische toepassing van talenten, gevechten,
+Destiny Point-economie, Force-krachten en XP-kosten is nog niet aanwezig.
+
 
 ### Update vanaf v0.1
 

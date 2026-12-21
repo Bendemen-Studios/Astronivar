@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.1
+- Zeven narratieve Star Wars RPG-dobbeltypen met aparte pool en standaarddobbelstenen als tweede modus.
+- Automatische netto-uitkomst en afzonderlijke Triumph, Despair, Light en Dark Side.
+- Individuele dobbelresultaten en gedeelde/private historie, compatibel met oude numerieke worpen.
+- Geen databasemigratie vereist.
+
 ## 0.2.0
 - Personagebladen, NPC's, eigenaarschap en eigen waarderingen.
 - GM-beheer van XP en status; gepensioneerde/overleden personages blijven bewaard.
