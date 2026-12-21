@@ -1,4 +1,10 @@
 # Changelog
+## 0.13.0 — Intelligent Universe
+- Compact collapsible sidebar groups with active navigation and responsive layout.
+- Campaign-public memory, published session context and NPC dialogue via the existing Ollama AI GM.
+- Original scenario events, manual GM decisions or paid automatic voting, persistent consequences and chapter progression.
+- Additive migration 016; automatic events pause without a valid AI-enabled plan.
+
 ## 0.12.0 — Character & Progression
 - Three-step character creation, five original archetypes, six attributes and eleven d20 skills. Voluntary structured progression for existing characters.
 - Levels, server-validated XP training, specialties, achievements, wounds and daily recovery.

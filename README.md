@@ -1,8 +1,26 @@
-# Astronivar — Campaign Command v0.12.0
+# Astronivar — Campaign Command v0.13.0
 
 Een zelfstandige Nederlandse/Engelse webapp voor een permanente tabletop
 space-opera-campagne, ontworpen voor zelfhosting. Compatibel met elke eigen
 campagnetijdlijn; officiële spelregels blijven extern. Een oorspronkelijk sciencefiction-universum met eigen facties, locaties en catalogus.
+
+## v0.13.0 — Intelligent Universe
+
+Use Story → Intelligent Universe to add public story facts and review the chronicle.
+Manual campaigns let their GM generate events and resolve the group's advisory vote.
+In an eligible automatic campaign, the GM enables automatic events: voting lasts 24
+hours, followed by a 24-hour cooldown. The server worker runs each minute, uses
+campaign-local original scenario templates, ignores former members' votes, breaks
+ties by the first tied option, and records no intervention if nobody votes.
+Consequences are narrative facts, not changes to character stats or credits.
+Each new chapter recalls the last outcome. Memory and chronicle retain the latest
+50 entries each. The existing AI GM uses public memory, recent outcomes, published
+session summaries and recent completed conversations; select a visible NPC to
+speak with them. AI actions still require Ollama and an active AI-enabled plan.
+No private GM notes are sent to the model. The same AI action quota applies.
+
+Migration 016 adds a campaign-scoped JSON table and optional NPC name to AI turns.
+It does not delete or rewrite historical data. Existing VPS update steps apply.
 
 ## v0.12.0 — Character & Progression
 

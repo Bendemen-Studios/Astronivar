@@ -148,6 +148,23 @@ assert.equal((await req(storyPath+'missions','POST',story,player.cookie)).status
 const mission=await req(storyPath+'missions','POST',story,a.cookie);assert.equal(mission.status,201);
 const hiddenNpc=await req(storyPath+'npcs','POST',{...story,name:'SECRET-NPC',visible:false},a.cookie);assert.equal(hiddenNpc.status,201);
 assert.equal((await req(storyPath+'npcs','GET',undefined,player.cookie)).data.length,0);
+const intel=path+'/intelligence';
+assert.equal((await req(intel,'GET')).status,401);
+assert.equal((await req(intel,'POST',{action:'memory',text:'Unauthorized'},player.cookie)).status,403);
+assert.equal((await req(intel,'POST',{action:'settings',enabled:true},a.cookie)).status,403);
+assert.equal((await req(intel,'POST',{action:'memory',text:'Public continuity fact'},a.cookie)).status,200);
+assert.equal((await req(intel,'POST',{action:'generate'},player.cookie)).status,403);
+assert.equal((await req(intel,'POST',{action:'generate'},a.cookie)).status,200);
+const intelligence=(await req(intel,'GET',undefined,player.cookie)).data;
+assert.equal(intelligence.npcs.some(n=>n.id===hiddenNpc.data.id),false);
+assert.equal(intelligence.memory[0].text,'Public continuity fact');
+assert.equal((await req(intel,'POST',{action:'vote',id:intelligence.event.id,choice:1},player.cookie)).status,200);
+assert.equal((await req(intel,'POST',{action:'resolve',id:intelligence.event.id,choice:1},player.cookie)).status,403);
+assert.equal((await req(intel,'POST',{action:'resolve',id:intelligence.event.id,choice:1},a.cookie)).status,200);
+const resolved=(await req(intel,'GET',undefined,player.cookie)).data;
+assert.equal(resolved.chapter,2);assert.equal(resolved.event,null);assert.equal(resolved.history[0].choice,intelligence.event.choices[1]);
+assert.equal((await req(intel,'POST',{action:'resolve',id:intelligence.event.id,choice:1},a.cookie)).status,409);
+
 assert.equal((await req(storyPath+'missions','GET',undefined,player.cookie)).data[0].gmNotes,'');
 assert.equal((await req(storyPath+'missions/'+mission.data.id,'PATCH',{revision:1,data:{...story,objectives:[{text:'Find clue',done:true}]}},a.cookie)).status,200);
 assert.equal((await req(storyPath+'missions/'+mission.data.id,'PATCH',{revision:1,data:story},a.cookie)).status,409);
