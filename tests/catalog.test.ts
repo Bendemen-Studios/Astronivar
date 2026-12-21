@@ -5,9 +5,9 @@ import {itemSchema} from '../src/server/asset-rules.js';
 import {shipSchema} from '../src/server/galaxy-rules.js';
 import {defaultShipStats} from '../src/shared/model.js';
 test('catalog completeness within bundled snapshot and unique IDs',()=>{
- assert.equal(catalog.filter(x=>x.kind==='ship').length,36);
+ assert.equal(catalog.filter(x=>x.kind==='ship').length,45);
  assert.equal(catalog.filter(x=>x.kind==='vehicle').length,39);
- assert.equal(catalog.filter(x=>x.kind==='item').length,50);
+ assert.equal(catalog.filter(x=>x.kind==='item').length,53);
  assert.equal(new Set(catalog.map(x=>x.id)).size,catalog.length);
 });
 test('all catalog entries fit existing asset validation',()=>{

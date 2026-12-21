@@ -12,6 +12,7 @@ export const moduleRegistry = [
  ['galaxy','Galaxykaart','Galaxy map','0.4'],['ships','Ruimteschepen','Ships','0.4'],
  ['catalog','Catalogus','Catalog','0.4.1'],['live','Speeltafel','Play table','0.4.1'],
  ['missions','Missies','Missions','0.5'],['factions','Facties','Factions','0.5'],
+ ['npcs','NPC-beheer','NPC management','0.5'],['combat','Gevechten & battlemap','Encounters & battlemap','0.5'],['table','Tafelweergave','Table display','0.5'],['history','Geschiedenis','History','0.5'],
  ['economy','Economie','Economy','0.6'],['trade','Handel','Trade','0.6'],
  ['businesses','Bedrijven','Businesses','0.7'],['staff','Personeel','Staff','0.7'],
  ['timeline','Tijdlijn','Timeline','0.8'],['news','Galactisch nieuws','Galactic news','0.8'],
@@ -23,7 +24,7 @@ export const moduleRegistry = [
  ['legacy','Nalatenschap','Legacy','3.0']
 ] as const;
 
-export const VERSION='0.4.1';
+export const VERSION='0.5.0';
 export type CharacterStatus='active'|'retired'|'deceased';
 export type Rating={name:string;value:number};
 export type Sheet={health:number;maxHealth:number;strain:number;maxStrain:number;attributes:Rating[];skills:Rating[];notes:string};

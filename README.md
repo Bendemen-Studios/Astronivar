@@ -1,4 +1,4 @@
-# Living Galaxy — Campaign Command v0.4.0
+# Living Galaxy — Campaign Command v0.5.0
 
 Een zelfstandige Nederlandse/Engelse webapp voor een permanente tabletop
 space-opera-campagne, ontworpen voor zelfhosting. Compatibel met elke eigen
@@ -17,9 +17,9 @@ niet verbonden aan een uitgever. Geen gekopieerde regelboekteksten of artwork.
 - Scrypt-wachtwoordhashes, gehashte sessietokens, HttpOnly/SameSite-cookies,
   origin-controle, begrensde loginpogingen, SQL-parameters en server-side RBAC.
 - Genummerde database-migraties; modulaire uitbreidingsregistratie.
-- **Nieuw:** meerdere personages per speler, NPC's, eigenaarschap, achtergrond,
+- Meerdere personages per speler, NPC's, eigenaarschap, achtergrond,
   zelfgekozen eigenschappen en vaardigheden, gezondheid, belasting, XP en status.
-- **Nieuw:** server-side dobbelstenen (d2/d4/d6/d8/d10/d12/d20/d100), samengestelde
+- Server-side dobbelstenen (d2/d4/d6/d8/d10/d12/d20/d100), samengestelde
   formules, individuele resultaten, openbare en GM-worpen, optionele koppeling
   aan een actief personage en bewaarde, gepagineerde worpgeschiedenis.
 
@@ -328,7 +328,7 @@ voer hem nooit uit op de productiedatabase.
 
 De modulelijst is een roadmap, niet een verzameling werkende modules.
 v0.2 personages en dobbelstenen (beschikbaar); v0.3 inventaris en bankieren (beschikbaar); v0.4 kaart
-en schepen (beschikbaar); v0.5 missies, facties en reputatie; v0.6 economie en handel;
+en schepen (beschikbaar); v0.5 missies, facties, NPC’s, gevechten, battlemap, tafelweergave en geschiedenis (beschikbaar); v0.6 economie en handel;
 v0.7 bedrijven en personeel; v0.8 uitgebreide wereldtijdlijn en nieuws;
 v0.9 huisregels, GM-tools en back-ups; v2.x stations, kolonies, vloot,
 politiek, oorlog, onderzoek en crafting; v3.0 nalatenschap.
@@ -392,3 +392,104 @@ Migratie 005 voegt het sessielog toe zonder eerdere tabellen te wijzigen.
 Test eerst in een aparte MariaDB-database en met twee echte browsers op
 verschillende netwerken; voice/video is afhankelijk van de browser, permissies,
 HTTPS en TURN-configuratie. Er is geen externe videodienst nodig.
+
+
+## v0.5 – Campaign & Battle Table
+
+Migratie 006 voegt vier nieuwe tabellen en een index toe. Maak een databasebackup
+voor de upgrade. De bestaande v0.4.1 campagnes, rollen, narratieve worpen,
+bankrekeningen, schepen en hybride voice/video blijven behouden.
+
+### Missies, facties en NPC’s
+
+- GM/assistent-GM/beheerder maakt missies met doelen, status, beloningsnotitie
+  en geheime notities. Een missie blijft privé tot deze wordt gepubliceerd.
+  Voltooien van een missie betaalt geen credits of XP automatisch uit.
+- Facties gebruiken een instelbare groepsreputatie van −100 tot +100.
+  Veranderingen worden in het campagnelog vastgelegd.
+- NPC-register met locatie, affiliatie, toestand, openbare informatie en
+  afgeschermde GM-notities. Een NPC-naam kan als tokensjabloon worden gebruikt.
+  De eerdere NPC-personagebladen blijven beschikbaar; beide registers zijn
+  bewust gescheiden.
+- De GM kan records bewerken en definitief verwijderen na bevestiging.
+  Historische lognotities blijven bewaard. Revisiecontrole voorkomt
+  stil overschrijven van gelijktijdige updates.
+
+### Gevechten en battlemap
+
+1. Open Battlemap en maak een encounter aan (5×5 tot 30×30 vakjes).
+2. Voeg maximaal 80 tokens toe. Kies optioneel een actief personage,
+   standaard-NPC of een eigen naam, team, initiatief, HP en bewegingsbudget.
+3. Schakel terreinmodus in om onbegaanbare vakjes te tekenen. De GM kan
+   tokens selecteren en verplaatsen; verborgen tokens zijn alleen voor de GM.
+4. Klik op **Initiatief starten** nadat de tokens zijn klaargezet om op
+   ronde 1 met het hoogste initiatief te beginnen. Gelijke scores hebben
+   een stabiele volgorde. Actieve tokens met 0 HP worden overgeslagen.
+5. Spelers verplaatsen alleen hun eigen gekoppelde token op hun beurt.
+   De server controleert looproutes, muren, bezette vakjes, bewegingsbudget
+   en revisie; alleen orthogonale beweging. Spelers kunnen een actie
+   beschrijven en hun beurt beëindigen. De GM beslist over de uitkomst en
+   kan altijd doorzetten. Er is geen automatische aanval- of schaderegel.
+6. Token-HP is onafhankelijk van het personageblad; de GM kan beide
+   afzonderlijk aanpassen. Afgesloten encounters blijven in de geschiedenis.
+
+### Tafelweergave
+
+Open **Tafelweergave** in het menu of vanuit Battlemap, op de TV/tablet
+in een afzonderlijk venster. Een campagneaccount moet ingelogd zijn.
+Klik Volledig scherm voor fullscreen waar de browser dit ondersteunt.
+De browser toont alleen de publiek zichtbare battlemap, initiatief,
+actieve missies en openbare digitale/fysieke dobbelsteenresultaten.
+Zelfs een GM-account ontvangt via deze endpoint uitsluitend de openbare
+projectie. Verborgen tokens en GM-notities worden niet naar het scherm
+gestuurd. De normale GM-weergave en voice/video blijven in een apart tabblad.
+Voor een fysiek gedeeld apparaat wordt een toeschouwersaccount aanbevolen.
+Realtime verversing via Socket.IO, met polling om de 5 seconden als
+vangnet. Geen offline synchronisatie.
+
+### Geschiedenis
+
+De module Geschiedenis bevat gepagineerde sessies, verslagen, gevechten
+en het campagnelog (30 items per sectie per pagina). De GM schrijft een
+verslag, houdt eventueel privénotities bij en kan het verslag publiceren.
+Het aantal openbare worpen is berekend op basis van de begintijd/eindtijd
+van de sessie. Er wordt geen audio/video opgenomen en verslagen worden
+niet automatisch getranscribeerd of gegenereerd.
+
+### Catalogusimport
+
+137 ingebouwde referenties: 45 schepen, 39 voertuigen en 53 items.
+De 12 extra referenties zijn namen/modelidentifiers uit de officiële
+Star Wars Databank met hun afzonderlijke bronlinks. Het is geen volledige
+canon- of Legends-database. Geen officiële regelboekstatistieken, teksten
+of artwork. De GM kan daarnaast per campagne tot 5.000 eigen sjablonen
+opslaan; maximaal 100 per import. JSON en komma-gescheiden CSV worden
+ondersteund, inclusief CSV-aanhalingstekens. Een batch wordt gevalideerd
+en transactioneel geïmporteerd; dubbele kind/naam/model-combinaties worden
+overgeslagen. Bronlinks zijn optioneel en moeten HTTPS zijn. De app haalt
+geen websites automatisch op. Gebruik eigen of gelicentieerde data.
+
+CSV:
+```csv
+kind,name,category,model,source
+item,My scanner,Equipment,,
+ship,My freighter,Transport,Prototype,
+```
+
+JSON:
+```json
+[
+  {"kind":"item","name":"My scanner","category":"Equipment","model":"","source":""}
+]
+```
+
+Geïmporteerde sjablonen zijn meteen beschikbaar in de item- en
+scheepseditor. Verwijderen van een catalogussjabloon heeft geen effect op
+bestaande inventaris of schepen.
+
+### Testen
+
+`npm test` omvat ook schema-validatie, pathfinding, initiatiefvolgorde,
+publieke projecties en importparser. `node tests/smoke.mjs` is uitgebreid
+met API- en toegangscontrole; voer dit alleen uit tegen een aparte MariaDB
+testdatabase. Test voice/video afzonderlijk op echte apparaten met HTTPS/TURN.

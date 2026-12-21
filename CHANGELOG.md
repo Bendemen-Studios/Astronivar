@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.5.0
+- Missies en quests met doelen, status, beloningsnotitie en GM-notities.
+- Facties met groepsreputatie en een apart NPC-register.
+- Encounterbeheer met initiatief, rondes, tokens, HP, terrein, acties en beweging.
+- Spelers besturen hun eigen tokens; GM kan altijd ingrijpen.
+- Public-only fullscreen tafelweergave voor kaart, missies en worpen.
+- Sessieverslagen en gepagineerde campagne- en gevechtsgeschiedenis.
+- Uitgebreide catalogus (137 ingebouwde referenties), campagnegebonden JSON/CSV-import.
+- Migratie 006, revisiecontrole, toegangscontrole en nieuwe tests.
+
 ## 0.4.1
 - Referentiecatalogus: 36 ruimteschepen, 39 voertuigen en 50 itemsjablonen.
 - Zoekbare catalogus en sjabloonselectie in schepen en inventaris.

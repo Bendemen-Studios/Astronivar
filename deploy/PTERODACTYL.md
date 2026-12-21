@@ -34,3 +34,12 @@ publiek bereikbare relaypoorten en TLS. Vul LIVE_STUN_URL, LIVE_TURN_URL en
 LIVE_TURN_SECRET in .env in (zie README). TURN is niet onderdeel van de
 Pterodactyl Node-container. Voor bediening zonder media volstaat de bestaande
 webappverbinding, ook via LAN. Geen volledige offline synchronisatie.
+
+## v0.5
+Geen nieuwe Node-poort of database nodig. Stop de bestaande server, maak
+een backup, update de broncode, voer `npm ci --include=dev && npm run build`
+uit en start opnieuw. Migratie 006 voegt story-, encounter-, report- en
+catalogustabellen toe. Open de tafelweergave via het bestaande HTTPS-domein.
+Voor grote groepen blijft de WebRTC-limiet 8 apparaten per gesprek gelden;
+de campagnebediening en het publieke tafelscherm gebruiken de bestaande
+HTTP/Socket.IO-verbinding en tellen niet mee als ze niet aan het gesprek deelnemen.

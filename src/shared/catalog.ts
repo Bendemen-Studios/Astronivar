@@ -1003,3 +1003,21 @@ export const catalog:CatalogEntry[]=[
   "source": ""
  }
 ];
+
+// Additional verified Databank references (names only; categories are app labels).
+catalog.push(
+ ...([
+ ['razor-crest','Razor Crest','ship','Transport',''],
+ ['ghost','Ghost','ship','Freighter','VCX-100'],
+ ['u-wing','U-wing','ship','Transport',''],
+ ['tie-silencer','TIE silencer','ship','Starfighter',''],
+ ['first-order-star-destroyer','First Order Star Destroyer','ship','Capital ship','Resurgent-class'],
+ ['resistance-transport','Resistance Transport','ship','Transport','U-55'],
+ ['first-order-tie-echelon','First Order TIE echelon','ship','Shuttle',''],
+ ['poe-dameron-s-x-wing-fighter','Poe Dameron’s X-wing starfighter','ship','Starfighter','T-70'],
+ ['naboo-n-1-starfighter','Naboo N-1 Starfighter','ship','Starfighter','N-1'],
+ ['darksaber','Darksaber','item','Weapon',''],
+ ['beskar-spear','Beskar spear','item','Weapon',''],
+ ['beskar','Beskar','item','Materials','']
+ ] as const).map(([slug,name,kind,category,model])=>({id:'databank-'+slug,name,kind,category,model,source:'https://www.starwars.com/databank/'+slug}))
+);
