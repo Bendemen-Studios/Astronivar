@@ -1,0 +1,23 @@
+export type Role = 'admin'|'gm'|'assistant_gm'|'player'|'spectator';
+export type User = {id:string;email:string;name:string;isAdmin:boolean};
+export type Campaign = {id:string;name:string;description:string;era:string;galaxyDate:string;location:string;chapter:string;treasury:number;role:Role};
+export type Member = {id:string;name:string;role:Role};
+export type EventRecord = {id:string;message:string;actor:string;privateToGm:boolean;createdAt:string};
+export type Dashboard = {campaign:Campaign;members:Member[];events:EventRecord[]};
+export const canManage=(role:Role)=>['admin','gm','assistant_gm'].includes(role);
+export const canManageMembers=(role:Role)=>['admin','gm'].includes(role);
+export const moduleRegistry = [
+ ['characters','Personages','Characters','0.2'],['dice','Dobbelstenen','Dice roller','0.2'],
+ ['inventory','Inventaris','Inventory','0.3'],['banking','Bankieren','Banking','0.3'],
+ ['galaxy','Galaxykaart','Galaxy map','0.4'],['ships','Ruimteschepen','Ships','0.4'],
+ ['missions','Missies','Missions','0.5'],['factions','Facties','Factions','0.5'],
+ ['economy','Economie','Economy','0.6'],['trade','Handel','Trade','0.6'],
+ ['businesses','Bedrijven','Businesses','0.7'],['staff','Personeel','Staff','0.7'],
+ ['timeline','Tijdlijn','Timeline','0.8'],['news','Galactisch nieuws','Galactic news','0.8'],
+ ['rules','Huisregels','House rules','0.9'],['backups','Back-ups','Backups','0.9'],
+ ['stations','Ruimtestations','Stations','2.0'],['property','Vastgoed','Property','2.0'],
+ ['colonies','Kolonies','Colonies','2.0'],['fleets','Vloten','Fleets','2.0'],
+ ['politics','Politiek','Politics','2.1'],['warfare','Oorlogen','Warfare','2.2'],
+ ['research','Onderzoek','Research','2.2'],['crafting','Productie','Crafting','2.2'],
+ ['legacy','Nalatenschap','Legacy','3.0']
+] as const;

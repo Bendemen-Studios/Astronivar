@@ -1,0 +1,129 @@
+import 'dotenv/config';
+import express,{type Request,type Response,type NextFunction} from 'express';
+import helmet from 'helmet';
+import rateLimit from 'express-rate-limit';
+import {createServer} from 'node:http';
+import {randomUUID} from 'node:crypto';
+import {resolve} from 'node:path';
+import {Server} from 'socket.io';
+import {z,ZodError} from 'zod';
+import {pool,migrate} from './db.js';
+import {getToken,hashPassword,newToken,tokenHash,verifyPassword} from './security.js';
+import {type User,type Campaign,type Role,canManage,canManageMembers} from '../shared/model.js';
+
+const app=express(), server=createServer(app);
+const origin=process.env.APP_ORIGIN||'http://localhost:3000';
+const port=Number(process.env.PORT||process.env.SERVER_PORT||3000);
+const secure=process.env.COOKIE_SECURE==='true';
+const sessionMs=7*24*60*60*1000;
+const io=new Server(server,{allowRequest:(req,done)=>done(null,!req.headers.origin||req.headers.origin===origin)});
+app.disable('x-powered-by');
+app.set('trust proxy',Number(process.env.TRUST_PROXY||0));
+app.use(helmet({strictTransportSecurity:secure?undefined:false,contentSecurityPolicy:{directives:{upgradeInsecureRequests:secure?[]:null,connectSrc:["'self'",origin]}}}));
+app.use(express.json({limit:'32kb'}));
+app.use('/api',(req,res,next)=>{
+ res.set('Cache-Control','no-store');
+ if(!['GET','HEAD','OPTIONS'].includes(req.method)&&req.headers.origin!==origin) {res.status(403).json({error:'Invalid request origin'});return;}
+ next();
+});
+class HttpError extends Error{constructor(public status:number,message:string){super(message);}}
+const route=(fn:(req:Request,res:Response)=>Promise<void>)=>(req:Request,res:Response,next:NextFunction)=>void fn(req,res).catch(next);
+const query=async(sql:string,params:unknown[]=[])=>pool.query(sql,params);
+const userFromRow=(r:any):User=>({id:r.id,email:r.email,name:r.name,isAdmin:!!r.is_admin});
+async function auth(cookie?:string):Promise<User|null>{
+ const token=getToken(cookie);if(!token)return null;
+ const rows=await query('SELECT u.* FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>UTC_TIMESTAMP()',[tokenHash(token)]);
+ return rows.length?userFromRow(rows[0]):null;
+}
+async function requireUser(req:Request){const user=await auth(req.headers.cookie);if(!user)throw new HttpError(401,'Login required');return user;}
+async function requireAdmin(req:Request){const u=await requireUser(req);if(!u.isAdmin)throw new HttpError(403,'Administrator required');return u;}
+function campaignRow(r:any,u:User):Campaign{return {id:r.id,name:r.name,description:r.description,era:r.era,galaxyDate:r.galaxy_date,location:r.location,chapter:r.chapter,treasury:Number(r.treasury),role:u.isAdmin?'admin':r.role};}
+async function campaign(u:User,id:string){
+ const rows=await query('SELECT c.*,m.role FROM campaigns c LEFT JOIN campaign_members m ON c.id=m.campaign_id AND m.user_id=? WHERE c.id=? AND (m.user_id IS NOT NULL OR ?=TRUE)',[u.id,id,u.isAdmin]);
+ if(!rows.length)throw new HttpError(404,'Campaign not found');return campaignRow(rows[0],u);
+}
+function ensure(condition:boolean){if(!condition)throw new HttpError(403,'Insufficient permissions');}
+const short=(max:number)=>z.string().trim().min(1).max(max);
+const credentials=z.object({email:z.string().email().max(254).transform(x=>x.toLowerCase()),password:z.string().min(1).max(128)});
+const accountSchema=credentials.extend({name:short(100),password:z.string().min(12).max(128)});
+const campaignSchema=z.object({name:short(120),description:z.string().trim().max(4000),era:short(100),galaxyDate:short(70),location:short(120),chapter:short(120),treasury:z.number().int().min(0).max(999999999999)});
+const roleSchema=z.enum(['gm','assistant_gm','player','spectator']);
+const cookieOptions={httpOnly:true,secure,sameSite:'strict' as const,path:'/',maxAge:sessionMs};
+const loginLimiter=rateLimit({windowMs:15*60*1000,limit:30,standardHeaders:true,legacyHeaders:false,handler:(_req,res)=>{res.status(429).json({error:'Too many login attempts'});}});
+const fakeHash=await hashPassword(newToken());
+app.get('/api/health',route(async(_req,res)=>{await query('SELECT 1');res.json({ok:true,version:'0.1.0'});}));
+app.post('/api/auth/login',loginLimiter,route(async(req,res)=>{
+ const input=credentials.parse(req.body);
+ const rows=await query('SELECT * FROM users WHERE email=?',[input.email]);
+ const valid=await verifyPassword(input.password,rows[0]?.password_hash||fakeHash);
+ if(!rows.length||!valid)throw new HttpError(401,'Invalid email or password');
+ const previous=getToken(req.headers.cookie);if(previous)await query('DELETE FROM sessions WHERE token_hash=?',[tokenHash(previous)]);
+ const token=newToken();await query('INSERT INTO sessions(token_hash,user_id,expires_at) VALUES (?,?,DATE_ADD(UTC_TIMESTAMP(),INTERVAL 7 DAY))',[tokenHash(token),rows[0].id]);
+ res.cookie('lg_session',token,cookieOptions).json(userFromRow(rows[0]));
+}));
+app.get('/api/auth/me',route(async(req,res)=>{res.json(await requireUser(req));}));
+app.post('/api/auth/logout',route(async(req,res)=>{const token=getToken(req.headers.cookie);if(token)await query('DELETE FROM sessions WHERE token_hash=?',[tokenHash(token)]);res.clearCookie('lg_session',{httpOnly:true,secure,sameSite:'strict',path:'/'}).json({ok:true});}));
+app.post('/api/auth/password',route(async(req,res)=>{
+ const u=await requireUser(req),body=z.object({current:z.string().min(1).max(128),password:z.string().min(12).max(128)}).parse(req.body);
+ const rows=await query('SELECT password_hash FROM users WHERE id=?',[u.id]);
+ if(!await verifyPassword(body.current,rows[0].password_hash))throw new HttpError(400,'Incorrect current password');
+ const conn=await pool.getConnection();try{await conn.beginTransaction();await conn.query('UPDATE users SET password_hash=? WHERE id=?',[await hashPassword(body.password),u.id]);await conn.query('DELETE FROM sessions WHERE user_id=?',[u.id]);await conn.commit();}catch(e){await conn.rollback();throw e;}finally{conn.release();}
+ res.clearCookie('lg_session',{httpOnly:true,secure,sameSite:'strict',path:'/'}).json({ok:true});
+}));
+app.get('/api/users',route(async(req,res)=>{await requireAdmin(req);res.json((await query('SELECT id,email,name,is_admin FROM users ORDER BY name')).map(userFromRow));}));
+app.post('/api/users',route(async(req,res)=>{await requireAdmin(req);const b=accountSchema.parse(req.body);const id=randomUUID();await query('INSERT INTO users (id,email,name,password_hash) VALUES (?,?,?,?)',[id,b.email,b.name,await hashPassword(b.password)]);res.status(201).json({id,email:b.email,name:b.name,isAdmin:false});}));
+app.get('/api/campaigns',route(async(req,res)=>{const u=await requireUser(req);const rows=await query('SELECT c.*,m.role FROM campaigns c LEFT JOIN campaign_members m ON c.id=m.campaign_id AND m.user_id=? WHERE m.user_id IS NOT NULL OR ?=TRUE ORDER BY c.created_at DESC',[u.id,u.isAdmin]);res.json(rows.map((r:any)=>campaignRow(r,u)));}));
+async function event(id:string,u:User,message:string,priv=false){await query('INSERT INTO campaign_events(id,campaign_id,actor_id,message,private_to_gm) VALUES (?,?,?,?,?)',[randomUUID(),id,u.id,message,priv]);}
+app.post('/api/campaigns',route(async(req,res)=>{
+ const u=await requireAdmin(req),b=campaignSchema.parse(req.body),id=randomUUID(),conn=await pool.getConnection();
+ try{await conn.beginTransaction();await conn.query('INSERT INTO campaigns(id,name,description,era,galaxy_date,location,chapter,treasury,created_by) VALUES (?,?,?,?,?,?,?,?,?)',[id,b.name,b.description,b.era,b.galaxyDate,b.location,b.chapter,b.treasury,u.id]);await conn.query('INSERT INTO campaign_members VALUES (?,?,?)',[id,u.id,'gm']);await conn.query('INSERT INTO campaign_events(id,campaign_id,actor_id,message) VALUES (?,?,?,?)',[randomUUID(),id,u.id,'Campaign created']);await conn.commit();}catch(e){await conn.rollback();throw e;}finally{conn.release();}
+ res.status(201).json(await campaign(u,id));
+}));
+app.get('/api/campaigns/:id',route(async(req,res)=>{
+ const u=await requireUser(req),c=await campaign(u,req.params.id);
+ const members=await query('SELECT u.id,u.name,m.role FROM campaign_members m JOIN users u ON m.user_id=u.id WHERE m.campaign_id=? ORDER BY u.name',[c.id]);
+ const rows=await query('SELECT e.id,e.message,u.name AS actor,e.private_to_gm,e.created_at FROM campaign_events e JOIN users u ON e.actor_id=u.id WHERE e.campaign_id=? AND (e.private_to_gm=FALSE OR ?=TRUE) ORDER BY e.created_at DESC,e.id DESC LIMIT 50',[c.id,canManage(c.role)]);
+ res.json({campaign:c,members,events:rows.map((r:any)=>({id:r.id,message:r.message,actor:r.actor,privateToGm:!!r.private_to_gm,createdAt:r.created_at}))});
+}));
+app.patch('/api/campaigns/:id',route(async(req,res)=>{
+ const u=await requireUser(req),c=await campaign(u,req.params.id);ensure(canManage(c.role));const b=campaignSchema.parse(req.body);
+ await query('UPDATE campaigns SET name=?,description=?,era=?,galaxy_date=?,location=?,chapter=?,treasury=? WHERE id=?',[b.name,b.description,b.era,b.galaxyDate,b.location,b.chapter,b.treasury,c.id]);
+ await event(c.id,u,'Campaign settings updated');await notify(c.id);res.json(await campaign(u,c.id));
+}));
+app.post('/api/campaigns/:id/events',route(async(req,res)=>{
+ const u=await requireUser(req),c=await campaign(u,req.params.id);ensure(canManage(c.role));const b=z.object({message:short(500),privateToGm:z.boolean().default(false)}).parse(req.body);await event(c.id,u,b.message,b.privateToGm);await notify(c.id,b.privateToGm);res.status(201).json({ok:true});
+}));
+app.put('/api/campaigns/:id/members',route(async(req,res)=>{
+ const u=await requireUser(req),c=await campaign(u,req.params.id);ensure(canManageMembers(c.role));
+ const b=z.object({email:z.string().email().transform(x=>x.toLowerCase()),role:roleSchema}).parse(req.body);
+ const rows=await query('SELECT id,is_admin FROM users WHERE email=?',[b.email]);if(!rows.length)throw new HttpError(404,'Account not found');if(rows[0].is_admin||rows[0].id===u.id)throw new HttpError(400,'Cannot change administrator or own role');
+ if(c.role!=='admin'&&b.role==='gm')throw new HttpError(403,'Only administrator can assign GM');
+ const target=await query('SELECT role FROM campaign_members WHERE campaign_id=? AND user_id=?',[c.id,rows[0].id]);if(c.role!=='admin'&&target[0]?.role==='gm')throw new HttpError(403,'Only administrator can change GM');
+ await query('INSERT INTO campaign_members(campaign_id,user_id,role) VALUES (?,?,?) ON DUPLICATE KEY UPDATE role=VALUES(role)',[c.id,rows[0].id,b.role]);
+ await event(c.id,u,'Membership updated');await notify(c.id);res.json({ok:true});
+}));
+app.delete('/api/campaigns/:id/members/:uid',route(async(req,res)=>{
+ const u=await requireUser(req),c=await campaign(u,req.params.id);ensure(canManageMembers(c.role));
+ const rows=await query('SELECT m.role,u.is_admin FROM campaign_members m JOIN users u ON u.id=m.user_id WHERE m.campaign_id=? AND m.user_id=?',[c.id,req.params.uid]);
+ if(!rows.length)throw new HttpError(404,'Member not found');if(rows[0].is_admin||req.params.uid===u.id||(c.role!=='admin'&&rows[0].role==='gm'))throw new HttpError(403,'Cannot remove this member');
+ await query('DELETE FROM campaign_members WHERE campaign_id=? AND user_id=?',[c.id,req.params.uid]);await event(c.id,u,'Membership removed');await notify(c.id);res.json({ok:true});
+}));
+// Only non-sensitive invalidation messages; every data read is independently authorized.
+io.use(async(socket,next)=>{try{const u=await auth(socket.handshake.headers.cookie);if(!u)return next(new Error('Unauthorized'));next();}catch{next(new Error('Unavailable'));}});
+io.on('connection',socket=>{socket.on('watch',async(id:unknown)=>{try{if(typeof id!=='string')return;const u=await auth(socket.handshake.headers.cookie);if(!u)return socket.disconnect();await campaign(u,id);for(const r of socket.rooms)if(r!==socket.id)await socket.leave(r);await socket.join('campaign:'+id);}catch{socket.emit('access-lost');}});});
+async function notify(id:string,privateToGm=false){const sockets=await io.in('campaign:'+id).fetchSockets();for(const s of sockets){try{const u=await auth(s.handshake.headers.cookie);if(!u)throw Error();const c=await campaign(u,id);if(!privateToGm||canManage(c.role))s.emit('campaign-changed',id);}catch{s.emit('access-lost');await s.leave('campaign:'+id);}}}
+app.use('/api',(_req,res)=>{res.status(404).json({error:'Not found'});});
+app.use(express.static(resolve('dist/client')));
+app.get('*',(_req,res)=>res.sendFile(resolve('dist/client/index.html')));
+app.use((err:any,_req:Request,res:Response,_next:NextFunction)=>{
+ if(err instanceof HttpError){res.status(err.status).json({error:err.message});return;}
+ if(err instanceof ZodError){res.status(400).json({error:err.issues.map(i=>i.path.join('.')+': '+i.message).join('; ')});return;}
+ if(err.code==='ER_DUP_ENTRY'){res.status(409).json({error:'Email already exists'});return;}
+ if(err.status===400){res.status(400).json({error:'Invalid request'});return;}
+ console.error(err);res.status(500).json({error:'Internal server error'});
+});
+await migrate();
+await query('DELETE FROM sessions WHERE expires_at<=UTC_TIMESTAMP()');
+const cleanup=setInterval(()=>void query('DELETE FROM sessions WHERE expires_at<=UTC_TIMESTAMP()').catch(console.error),3600000);cleanup.unref();
+server.listen(port,'0.0.0.0',()=>console.log('Living Galaxy listening on '+port));
+for(const signal of ['SIGINT','SIGTERM'])process.on(signal,()=>{clearInterval(cleanup);io.close(()=>{void pool.end().then(()=>process.exit(0));});});
