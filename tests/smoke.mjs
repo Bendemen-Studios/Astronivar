@@ -274,6 +274,26 @@ assert.equal((await req(np,'GET',undefined,a.cookie)).data.chunks.length,0);
 assert.equal((await req(path+'/history','GET',undefined,a.cookie)).data.sessions.find(s=>s.id===noteSession.data.id).summary,'Private draft');
 assert.equal((await req(path+'/live/'+noteSession.data.id,'DELETE',undefined,a.cookie)).status,200);
 console.log('Business and private notes smoke checks passed.');
+const autoPath=path+'/autonomy';
+const autoPost=(body,cookie=a.cookie)=>req(autoPath,'POST',body,cookie);
+const setup={action:'start',hours:1,ai:false};
+assert.equal((await autoPost(setup,player.cookie)).status,403);
+assert.equal((await autoPost(setup)).status,200);
+assert.equal((await autoPost(setup)).status,409);
+const vote={action:'vote',day:1,choice:0,source:'rules'};
+assert.equal((await autoPost(vote,player.cookie)).status,200);
+assert.equal((await autoPost({...vote,choice:2},player.cookie)).status,200);
+const view=(await req(autoPath,'GET',undefined,a.cookie)).data.state;
+assert.equal(view.total,1);assert.equal(view.mine,null);assert.ok(!('votes' in view));
+assert.equal((await autoPost({action:'pause',day:1})).status,200);
+assert.equal((await autoPost(vote)).status,409);
+assert.equal((await autoPost({action:'resume',day:1})).status,200);
+assert.equal((await req(path+'/player-mode','PUT',{enabled:true},a.cookie)).status,200);
+assert.equal((await autoPost({action:'pause',day:1})).status,403);
+assert.equal((await autoPost(vote)).status,200);
+assert.equal((await req(path+'/player-mode','PUT',{enabled:false},a.cookie)).status,200);
+assert.equal((await autoPost({action:'pause',day:1})).status,200);
+
 
 
 assert.equal((await req('/auth/logout','POST',undefined,player.cookie)).status,200);

@@ -1,4 +1,7 @@
 # Changelog
+## 0.8.0
+- Autonomous Galaxy met achtergrondrondes, stemmingen, optionele Ollama-scenario’s, nieuws, missies, markt- en factiegevolgen en gelogde spelermodus. Migratie 010.
+
 
 ## 0.7.0
 - Bedrijven, bedrijfskassen, eigenaar-personages en vestigingen.

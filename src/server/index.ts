@@ -1,3 +1,4 @@
+import {registerAutonomy} from './autonomy.js';
 import {registerBusinessRoutes} from './business-routes.js';
 import {registerNoteRoutes} from './note-routes.js';
 import {registerEconomyRoutes} from './economy-routes.js';
@@ -48,9 +49,9 @@ async function auth(cookie?:string):Promise<User|null>{
 }
 async function requireUser(req:Request){const user=await auth(req.headers.cookie);if(!user)throw new HttpError(401,'Login required');return user;}
 async function requireAdmin(req:Request){const u=await requireUser(req);if(!u.isAdmin)throw new HttpError(403,'Administrator required');return u;}
-function campaignRow(r:any,u:User):Campaign{return {id:r.id,name:r.name,description:r.description,era:r.era,galaxyDate:r.galaxy_date,location:r.location,chapter:r.chapter,treasury:Number(r.treasury),role:u.isAdmin?'admin':r.role};}
+function campaignRow(r:any,u:User):Campaign{return {id:r.id,name:r.name,description:r.description,era:r.era,galaxyDate:r.galaxy_date,location:r.location,chapter:r.chapter,treasury:Number(r.treasury),playerMode:!!r.player_mode&&(u.isAdmin||canManage(r.role)),role:r.player_mode&&(u.isAdmin||canManage(r.role))?'player':u.isAdmin?'admin':r.role};}
 async function campaign(u:User,id:string){
- const rows=await query('SELECT c.*,m.role FROM campaigns c LEFT JOIN campaign_members m ON c.id=m.campaign_id AND m.user_id=? WHERE c.id=? AND (m.user_id IS NOT NULL OR ?=TRUE)',[u.id,id,u.isAdmin]);
+ const rows=await query('SELECT c.*,m.role,pm.user_id AS player_mode FROM campaigns c LEFT JOIN galaxy_player_mode pm ON pm.campaign_id=c.id AND pm.user_id=? LEFT JOIN campaign_members m ON c.id=m.campaign_id AND m.user_id=? WHERE c.id=? AND (m.user_id IS NOT NULL OR ?=TRUE)',[u.id,u.id,id,u.isAdmin]);
  if(!rows.length)throw new HttpError(404,'Campaign not found');return campaignRow(rows[0],u);
 }
 function ensure(condition:boolean){if(!condition)throw new HttpError(403,'Insufficient permissions');}
@@ -83,7 +84,7 @@ app.post('/api/auth/password',route(async(req,res)=>{
 }));
 app.get('/api/users',route(async(req,res)=>{await requireAdmin(req);res.json((await query('SELECT id,email,name,is_admin FROM users ORDER BY name')).map(userFromRow));}));
 app.post('/api/users',route(async(req,res)=>{await requireAdmin(req);const b=accountSchema.parse(req.body);const id=randomUUID();await query('INSERT INTO users (id,email,name,password_hash) VALUES (?,?,?,?)',[id,b.email,b.name,await hashPassword(b.password)]);res.status(201).json({id,email:b.email,name:b.name,isAdmin:false});}));
-app.get('/api/campaigns',route(async(req,res)=>{const u=await requireUser(req);const rows=await query('SELECT c.*,m.role FROM campaigns c LEFT JOIN campaign_members m ON c.id=m.campaign_id AND m.user_id=? WHERE m.user_id IS NOT NULL OR ?=TRUE ORDER BY c.created_at DESC',[u.id,u.isAdmin]);res.json(rows.map((r:any)=>campaignRow(r,u)));}));
+app.get('/api/campaigns',route(async(req,res)=>{const u=await requireUser(req);const rows=await query('SELECT c.*,m.role,pm.user_id AS player_mode FROM campaigns c LEFT JOIN galaxy_player_mode pm ON pm.campaign_id=c.id AND pm.user_id=? LEFT JOIN campaign_members m ON c.id=m.campaign_id AND m.user_id=? WHERE m.user_id IS NOT NULL OR ?=TRUE ORDER BY c.created_at DESC',[u.id,u.id,u.isAdmin]);res.json(rows.map((r:any)=>campaignRow(r,u)));}));
 async function event(id:string,u:User,message:string,priv=false){await query('INSERT INTO campaign_events(id,campaign_id,actor_id,message,private_to_gm) VALUES (?,?,?,?,?)',[randomUUID(),id,u.id,message,priv]);}
 app.post('/api/campaigns',route(async(req,res)=>{
  const u=await requireAdmin(req),b=campaignSchema.parse(req.body),id=randomUUID(),conn=await pool.getConnection();
@@ -132,6 +133,15 @@ registerGalaxyRoutes(app,{requireUser,campaign,notify,fail:(status,message)=>{th
 registerLiveRoutes(app,io,{requireUser,auth,campaign,notify,fail:(status,message)=>{throw new HttpError(status,message);}});
 registerEconomyRoutes(app,{requireUser,campaign,notify,fail:(status,message)=>{throw new HttpError(status,message);}});
 registerBusinessRoutes(app,{requireUser,campaign,notify,fail:(status,message)=>{throw new HttpError(status,message);}});
+const startCycles=registerAutonomy(app,{requireUser,campaign,notify});
+app.put('/api/campaigns/:id/player-mode',route(async(req,res)=>{
+ const u=await requireUser(req),c=await campaign(u,req.params.id);
+ const {enabled}=z.object({enabled:z.boolean()}).strict().parse(req.body);
+ ensure(canManage(c.role)||!!c.playerMode);
+ if(enabled)await query('INSERT IGNORE INTO galaxy_player_mode(campaign_id,user_id) VALUES(?,?)',[c.id,u.id]);
+ else await query('DELETE FROM galaxy_player_mode WHERE campaign_id=? AND user_id=?',[c.id,u.id]);
+ await event(c.id,u,enabled?'Player mode enabled':'GM mode restored');await notify(c.id);res.json({ok:true});
+}));
 registerNoteRoutes(app,{requireUser,campaign,notify,fail:(status,message)=>{throw new HttpError(status,message);}});
 registerStoryRoutes(app,{requireUser,campaign,notify,fail:(status,message)=>{throw new HttpError(status,message);}});
 app.use('/api',(_req,res)=>{res.status(404).json({error:'Not found'});});
@@ -146,6 +156,7 @@ app.use((err:any,_req:Request,res:Response,_next:NextFunction)=>{
  console.error(err);res.status(500).json({error:'Internal server error'});
 });
 await migrate();
+startCycles();
 await query('DELETE FROM sessions WHERE expires_at<=UTC_TIMESTAMP()');
 const cleanup=setInterval(()=>void query('DELETE FROM sessions WHERE expires_at<=UTC_TIMESTAMP()').catch(console.error),3600000);cleanup.unref();
 server.listen(port,'0.0.0.0',()=>console.log('Living Galaxy listening on '+port));

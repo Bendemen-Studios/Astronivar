@@ -1,6 +1,6 @@
 export type Role = 'admin'|'gm'|'assistant_gm'|'player'|'spectator';
 export type User = {id:string;email:string;name:string;isAdmin:boolean};
-export type Campaign = {id:string;name:string;description:string;era:string;galaxyDate:string;location:string;chapter:string;treasury:number;role:Role};
+export type Campaign = {playerMode?:boolean;id:string;name:string;description:string;era:string;galaxyDate:string;location:string;chapter:string;treasury:number;role:Role};
 export type Member = {id:string;name:string;role:Role};
 export type EventRecord = {id:string;message:string;actor:string;privateToGm:boolean;createdAt:string};
 export type Dashboard = {campaign:Campaign;members:Member[];events:EventRecord[];characterCount:number;locationCount:number;shipCount:number};
@@ -15,7 +15,7 @@ export const moduleRegistry = [
  ['npcs','NPC-beheer','NPC management','0.5'],['combat','Gevechten & battlemap','Encounters & battlemap','0.5'],['table','Tafelweergave','Table display','0.5'],['history','Geschiedenis','History','0.5'],
  ['economy','Economie','Economy','0.6'],['trade','Handel','Trade','0.6'],
  ['businesses','Bedrijven','Businesses','0.7'],['staff','Personeel','Staff','0.7'],
- ['timeline','Tijdlijn','Timeline','0.8'],['news','Galactisch nieuws','Galactic news','0.8'],
+ ['autonomy','Autonomous Galaxy','Autonomous Galaxy','0.8'],
  ['rules','Huisregels','House rules','0.9'],['backups','Back-ups','Backups','0.9'],
  ['stations','Ruimtestations','Stations','2.0'],['property','Vastgoed','Property','2.0'],
  ['colonies','Kolonies','Colonies','2.0'],['fleets','Vloten','Fleets','2.0'],
@@ -24,7 +24,7 @@ export const moduleRegistry = [
  ['legacy','Nalatenschap','Legacy','3.0']
 ] as const;
 
-export const VERSION='0.7.0';
+export const VERSION='0.8.0';
 export type CharacterStatus='active'|'retired'|'deceased';
 export type Rating={name:string;value:number};
 export type Sheet={health:number;maxHealth:number;strain:number;maxStrain:number;attributes:Rating[];skills:Rating[];notes:string};

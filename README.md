@@ -1,4 +1,4 @@
-# Living Galaxy — Campaign Command v0.7.0
+# Living Galaxy — Campaign Command v0.8.0
 
 Een zelfstandige Nederlandse/Engelse webapp voor een permanente tabletop
 space-opera-campagne, ontworpen voor zelfhosting. Compatibel met elke eigen
@@ -626,3 +626,35 @@ publicatie of geautomatiseerde missie-/wereldwijzigingen. Opname vereist
 HTTPS (of localhost), browserondersteuning en microfoontoestemming.
 Test met een echte lokale Ollama-installatie en aparte MariaDB-database.
 Verleng waar nodig de proxy-timeout voor langdurige lokale inferentie.
+
+## v0.8 – Autonomous Galaxy
+
+Maak een databaseback-up, installeer de update met npm ci --include=dev
+en npm run build en herstart de server. Migratie 010 wordt automatisch toegepast.
+Open Autonomous Galaxy als GM, kies 1–168 uur per ronde en start de stemming.
+De standaard is 24 uur. Bestaande campagnes starten pas na activering.
+Pauzeren bewaart de resterende tijd. Aanpassingen aan duur en AI gelden voor
+volgende rondes. De dagteller staat los van de handmatig ingestelde datum.
+
+Een GM kan hier wisselen naar gewone spelersrechten voor die campagne.
+Dit wordt gelogd. Globaal accountbeheer blijft beschikbaar voor beheerders.
+De GM kan terugwisselen. Elk account met speelrechten kan één stem uitbrengen
+en die tot de deadline aanpassen. Alleen het totaal en de eigen keuze zijn
+tijdens de stemming zichtbaar. Bij gelijke stand loot de server onder de
+koplopers. Zonder stemmen kiest de server willekeurig uit alle drie opties.
+
+Zolang de server draait controleert hij iedere 15 seconden de deadlines.
+Na downtime verwerkt hij de verlopen ronde en geeft de volgende de volle tijd.
+Elke uitslag maakt een actieve missie en een nieuwsbericht in de tijdlijn.
+De gevolgen veranderen welvaart en vertrouwen en waar mogelijk een openbare
+marktvoorraad en factiereputatie. Missies blijven open tot de GM ze afrondt.
+Salarissen, persoonlijke bezittingen en permanente dood zijn niet geautomatiseerd.
+
+Optionele verhalen gebruiken de Ollama-configuratie van v0.7. Stel desgewenst
+OLLAMA_STORY_MODEL in. De app stuurt de laatste twee gepubliceerde verslagen
+(de eerste 2500 tekens per verslag), drie eerdere uitslagen, waarden en openbare
+locatie-/factienamen naar de ingestelde server. De scenario's zijn Nederlands.
+Bij uitval of ongeldige uitvoer blijven de ingebouwde dilemma's beschikbaar.
+Een reeds uitgebrachte stem vergrendelt de keuzes. De spelregels voeren
+uitsluitend de drie vastgelegde effecten uit. Deze AI-aanvragen staan los
+van de limieten voor de notulist.
