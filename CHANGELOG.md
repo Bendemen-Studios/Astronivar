@@ -1,4 +1,10 @@
 # Changelog
+## 0.15.0 — Galactic Empires / Galactic Industries
+- Six industrial facilities on existing map locations, resource extraction, refining, manufacturing and services.
+- Daily manual or background production, capped automatic market sales, competition-driven prices and deterministic supply contracts.
+- Commercial influence and atomic, opt-in alliance trade with server-side permission, timeline, inventory and balance checks.
+- Additive migration 020, new English/Dutch Economy navigation, unit and disposable MariaDB smoke tests.
+
 ## 0.14.2 — Event enrollment, Legacy & privacy
 - Mandatory advance registration, free cancellation before monthly event start.
 - Private optional Legacy associations, with server-side ownership and membership authorization.

@@ -382,7 +382,38 @@ const partnerShip=await req(otherPath+'/ships','POST',{...shipBody,name:'Partner
 assert.equal((await req(partnerExp,'POST',{...ownContribution,shipId:partnerShip.data.id,characterId:partnerChar.data.id},player3.cookie)).status,200);
 assert.ok((await req(exp,'GET',undefined,player.cookie)).data.active.outcome);
 assert.equal((await req(mp+'/links/'+meet.data.id+'/position','POST',{characterId:pc.data.id,x:0,y:0},player.cookie)).status,410);
+// Galactic Empires: two businesses, daily production and atomic alliance trade.
+const indPlanet=await req(path+'/galaxy/locations','POST',{...place,kind:'planet',name:'Industrial planet'},a.cookie);assert.equal(indPlanet.status,201);
+const indBusiness=await req(path+'/business','POST',{business:{...bd,name:'Industrial enterprise',locationId:indPlanet.data.id},revision:0},a.cookie);assert.equal(indBusiness.status,201);
+const buyerBusiness=await req(otherPath+'/business','POST',{business:{...bd,name:'Import enterprise',locationId:partnerLoc.data.id,ownerCharacterId:partnerChar.data.id},revision:0},player3.cookie);assert.equal(buyerBusiness.status,201);
+for(const [p,business,who] of [[path,indBusiness,a],[otherPath,buyerBusiness,player3]])assert.equal((await req(p+'/business/'+business.data.id+'/transactions','POST',{kind:'income',amount:15000,note:'Industrial seed capital',requestId:randomUUID()},who.cookie)).status,201);
+const ind=path+'/industry',buyerInd=otherPath+'/industry',indId=indBusiness.data.id,buyerId=buyerBusiness.data.id;
+const readInd=async(p,id,cookie)=>(await req(p,'GET',undefined,cookie)).data.businesses.find(b=>b.id===id);
+const indAct=async(body,cookie=a.cookie)=>req(ind+'/'+indId,'POST',{...body,revision:(await readInd(ind,indId,cookie)).state.revision},cookie);
+assert.equal((await req(ind+'/'+indId,'POST',{action:'build',kind:'mine',revision:0},player.cookie)).status,403);
+assert.equal((await req(ind+'/'+indId,'POST',{action:'build',kind:'station',revision:0},a.cookie)).status,409);
+assert.equal((await indAct({action:'build',kind:'mine'})).status,200);
+assert.equal((await indAct({action:'build',kind:'refinery'})).status,200);
+assert.equal((await indAct({action:'build',kind:'factory'})).status,200);
+assert.equal((await indAct({action:'cycle'})).status,200);
+assert.equal((await indAct({action:'cycle'})).status,409);
+const stockBefore=await readInd(ind,indId,a.cookie);assert.equal(stockBefore.state.stock.ore,4);assert.equal(stockBefore.state.stock.components,2);
+assert.equal((await indAct({action:'offer',allianceId:meet.data.id,resource:'ore',quantity:2,price:50})).status,200);
+const incoming=(await req(buyerInd,'GET',undefined,player3.cookie)).data.offers.find(o=>o.direction==='incoming'&&o.resource==='ore');assert.ok(incoming);assert.equal(incoming.sellerBusinessId,'');
+const buyBefore=await readInd(buyerInd,buyerId,player3.cookie);
+const buyReq={action:'purchase',offerId:incoming.id,revision:buyBefore.state.revision};
+assert.equal((await req(buyerInd+'/'+buyerId,'POST',buyReq,player3.cookie)).status,200);
+const afterSeller=await readInd(ind,indId,a.cookie),afterBuyer=await readInd(buyerInd,buyerId,player3.cookie);
+assert.equal(afterSeller.balance,stockBefore.balance+50);assert.equal(afterSeller.state.stock.ore,2);
+assert.equal(afterBuyer.balance,buyBefore.balance-50);assert.equal(afterBuyer.state.stock.ore,2);
+assert.equal((await req(buyerInd+'/'+buyerId,'POST',{...buyReq,revision:afterBuyer.state.revision},player3.cookie)).status,409);
+assert.equal((await indAct({action:'offer',allianceId:meet.data.id,resource:'ore',quantity:1,price:20})).status,200);
+const delayed=(await req(buyerInd,'GET',undefined,player3.cookie)).data.offers.find(o=>o.direction==='incoming');
+assert.ok(delayed);
 assert.equal((await req(otherPath,'PATCH',{...body,galaxyDate:'2'},player3.cookie)).status,200);
+assert.equal((await req(buyerInd+'/'+buyerId,'POST',{action:'purchase',offerId:delayed.id,revision:afterBuyer.state.revision},player3.cookie)).status,409);
+assert.ok(!(await req(buyerInd,'GET',undefined,player3.cookie)).data.offers.some(o=>o.direction==='incoming'));
+console.log('Galactic industry smoke checks passed');
 assert.equal((await req(exp,'GET',undefined,player.cookie)).data.available,false);
 console.log('Integration smoke passed');
 

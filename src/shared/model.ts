@@ -15,7 +15,7 @@ export const moduleRegistry = [
  ['missions','Missies','Missions','0.5'],['factions','Facties','Factions','0.5'],
  ['npcs','NPC-beheer','NPC management','0.5'],['combat','Gevechten & battlemap','Encounters & battlemap','0.5'],['table','Tafelweergave','Table display','0.5'],['history','Geschiedenis','History','0.5'],
  ['economy','Economie','Economy','0.6'],['trade','Handel','Trade','0.6'],
- ['businesses','Bedrijven','Businesses','0.7'],['staff','Personeel','Staff','0.7'],
+ ['businesses','Bedrijven','Businesses','0.7'],['industry','Galactische industrie','Galactic Industries','0.15'],['staff','Personeel','Staff','0.7'],
  ['autonomy','Autonomous Galaxy','Autonomous Galaxy','0.8'],
  ['legacy','Nalatenschap en families','Legacy & families','0.9'],['global','Wereldmissies','Global Missions','0.10'],['multiplayer','Multiplayer','Multiplayer','0.10'],['community','Meet & Play','Meet & Play','0.14.2'],['world','Galactische wereld','Galactic World','0.11'],['intelligence','Intelligent universum','Intelligent Universe','0.13'],['rules','Huisregels','House rules','1.0'],['backups','Back-up dashboard','Backup dashboard','1.0'],
  ['stations','Ruimtestations','Stations','2.0'],['property','Vastgoed','Property','2.0'],
@@ -24,7 +24,7 @@ export const moduleRegistry = [
  ['research','Onderzoek','Research','2.2'],['crafting','Productie','Crafting','2.2']
 ] as const;
 
-export const VERSION='0.14.2';
+export const VERSION='0.15.0';
 export type CharacterStatus='active'|'retired'|'deceased';
 export type Rating={name:string;value:number};
 export type Sheet={progression?:Progression;health:number;maxHealth:number;strain:number;maxStrain:number;attributes:Rating[];skills:Rating[];notes:string};

@@ -1,8 +1,36 @@
-# Astronivar — Campaign Command v0.14.2
+# Astronivar — Campaign Command v0.15.0
 
 Een zelfstandige Nederlandse/Engelse webapp voor een permanente tabletop
 space-opera-campagne, ontworpen voor zelfhosting. Compatibel met elke eigen
 campagnetijdlijn; officiële spelregels blijven extern. Een oorspronkelijk sciencefiction-universum met eigen facties, locaties en catalogus.
+
+## v0.15.0 — Galactic Empires / Galactic Industries
+
+Open **Economy → Galactic Industries** after creating a company and assigning it
+to a visible planet, moon or station. A GM manages industries in manual campaigns;
+eligible automatic-mode players can operate their own active character's company.
+Automatic mode pauses without an eligible subscription.
+
+- Six purchasable facilities: extraction mines, refineries, component factories,
+  commercial estates, colony outposts and orbital facilities. Facilities use
+  existing map locations; creating entirely new planetary settlements and stations
+  as independent world entities still uses the Galaxy map tools.
+- Fixed resource production chains and inventory limits. Manual production or
+  opt-in automatic daily production (UTC); no offline catch-up or AI-created
+  financial changes. A configurable automatic sale uses the same market limits.
+- Local NPC market prices respond to business competition; daily contracts consume
+  stock and award credits and commercial influence, which modestly lowers NPC
+  purchase prices. Every credit change is recorded in existing business ledgers.
+- Alliance trade is an explicitly accepted purchase at a stated total credit price.
+  Both campaigns must enable multiplayer, have an accepted alliance and match
+  continuity, era and galactic date. The seller's permission and the stock, funds,
+  site and subscription are rechecked at purchase; both campaign locks are acquired
+  in deterministic order. This represents abstract commercial shipping, not
+  physical ship convoys. No real money is exchanged.
+- Migration 020 adds industry operations and alliance trade offers only; existing
+  business, ship, campaign, event and Mollie data are preserved.
+- Run the disposable MariaDB integration script to verify the migration and the
+  full two-campaign purchase; never run it on a live database.
 
 ## v0.14.2 — Event enrollment, Legacy & privacy
 - Registration opens 14 calendar days before each monthly event, at 10:00 Amsterdam time, and closes at the event start. Players can cancel before the start.
