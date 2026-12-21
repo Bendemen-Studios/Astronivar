@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.0
+- Interactieve schematische galaxykaart met locaties, regio’s en tweerichtingsroutes.
+- Optionele startkaart (12 locaties en 13 bewerkbare voorbeeldroutes).
+- Routeplanner voor minimale tijd of brandstof.
+- Schepen met eigendom, status, romp, schilden, brandstof, upgrades en bemanning.
+- Reizen verplaatsen schepen en verminderen brandstof, met permanent scheepslog.
+- GM-only locaties/routes, campagnerestricties, revisiecontrole.
+- Migratie 004 voegt vijf tabellen toe.
+
 ## 0.3.0
 - Personage- en campagnerekeningen, credits uitgeven, uitgaven en overboekingen.
 - Transactielogboeken met saldi, idempotente aanvraag-ID’s, voorkoming van roodstand.

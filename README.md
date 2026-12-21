@@ -1,4 +1,4 @@
-# Living Galaxy — Campaign Command v0.3.0
+# Living Galaxy — Campaign Command v0.4.0
 
 Een zelfstandige Nederlandse/Engelse webapp voor een permanente tabletop
 space-opera-campagne, ontworpen voor zelfhosting. Compatibel met elke eigen
@@ -84,6 +84,9 @@ De optionele compose-file kan een lokale database starten:
 | Credits/items uitgeven en gezamenlijke voorraad beheren | Ja | Ja | Ja | Nee | Nee |
 | Eigen actieve rekening en inventaris gebruiken | Ja | Ja | Ja | Ja | Nee |
 | Gezamenlijke kas en opslag bekijken | Ja | Ja | Ja | Ja | Ja |
+| Zichtbare kaart en routes bekijken | Ja | Ja | Ja | Ja | Ja |
+| Kaart en schepen beheren | Ja | Ja | Ja | Nee | Nee |
+| Eigen actieve schepen verplaatsen | Ja | Ja | Ja | Ja | Nee |
 | GM aanstellen | Ja | Nee | Nee | Nee | Nee |
 
 *GM mag geen andere GM of administrator wijzigen/verwijderen.
@@ -194,6 +197,64 @@ bewerkingen. Andere spelers kunnen geen privé-items of privé-saldi lezen.
 De waarde per item is nog informatief: er is geen automatische aankoop,
 verkoop of marktsimulatie. De munt is fictieve RPG-valuta.
 
+### Galaxykaart en ruimteschepen (v0.4.0)
+
+**Galaxykaart:** iedere campagne krijgt een onafhankelijke, schematische
+kaart. De GM kan locaties (planeten, manen, stations, stelsels en overige),
+regionamen, beschrijvingen en coördinaten (0–1000) aanmaken en aanpassen.
+Klik tijdens het bewerken op de kaart om de positie vast te leggen.
+Locaties kunnen verborgen of gearchiveerd worden. Routes zijn tweerichtings-
+verbindingen met een zelfgekozen reistijd in uren en brandstofkosten.
+De GM kan routes uitschakelen of geheim houden. Spelers zien alleen de
+publieke actieve verbindingen en niet-gearchiveerde locaties.
+
+Gebruik **Startkaart** om 12 bekende locatienamen en 13 optionele
+voorbeeldverbindingen toe te voegen. De posities, routekeuzes, reisuren en
+brandstofwaarden zijn originele schematische voorbeelden, geen officiële
+Star Wars-atlas, afstanden of canonieke reisregels. Bestaande locaties en
+routes worden niet overschreven; verborgen/archief-locaties worden niet
+verbonden door de voorbeeldroutes. Alle gegevens zijn bewerkbaar.
+
+De routeplanner kiest op kortste reistijd of laagste brandstofkosten,
+met totale tijd/brandstof en gemarkeerde route. Het plannen verandert
+geen gegevens. Voer de ritten afzonderlijk uit bij Ruimteschepen.
+
+**Ruimteschepen:** de GM maakt schepen aan met eigen naam, model, eigenaar
+of gezamenlijke eigendom, status, locatie, romp, schilden, brandstof,
+laadcapaciteit, bemanningscapaciteit, hyperdrive, vrije upgrades en notities.
+De GM stelt bemanningsleden en functies in. Personages kunnen meerdere
+schepen bezitten; de eigenaar telt alleen mee voor de bemanningscapaciteit
+wanneer die expliciet als bemanningslid is toegewezen. Schepen en
+bijgevoegde notities zijn zichtbaar voor de GM, de eigenaar (speler),
+speler-bemanningsleden en, bij gezamenlijke schepen, alle deelnemers.
+
+Een speler met een actief eigenaarspersonage kan een eigen aangemeerd
+of actief schip direct langs een zichtbare, actieve verbinding verplaatsen.
+De GM kan alle geschikte schepen verplaatsen. De server valideert
+de vertrekplaats, revisie, brandstof en route. Brandstof en locatie
+worden atomair aangepast. De log bewaart de reizen en wijzigingen.
+Verborgen locaties/routes worden niet getoond in spelerlogboeken.
+Beschadigde, buiten dienst gestelde en vernietigde schepen blijven
+bewaard en kunnen niet reizen totdat de GM de status aanpast.
+Er wordt geen campagnetijd automatisch doorgeschoven. Laadcapaciteit en
+upgrades zijn informatieve house-rule velden; geen scheepsinventaris,
+automatische combat of officiële scheepsstatistieken in deze versie.
+
+### Update vanaf v0.3.x
+
+Maak een databaseback-up, stop de server, behoud .env, voer uit:
+
+```bash
+git pull --ff-only
+npm ci --include=dev
+npm run build
+npm start
+```
+
+Migratie 004 voegt vijf tabellen voor locaties, routes, schepen,
+bemanning en logboeken toe. Bestaande data blijven in de eerdere tabellen.
+De startkaart wordt alleen op verzoek van de GM geïmporteerd.
+
 ### Update vanaf v0.2.x
 
 Stop de server, maak eerst een databaseback-up en behoud .env. Werk de
@@ -267,11 +328,11 @@ voer hem nooit uit op de productiedatabase.
 
 De modulelijst is een roadmap, niet een verzameling werkende modules.
 v0.2 personages en dobbelstenen (beschikbaar); v0.3 inventaris en bankieren (beschikbaar); v0.4 kaart
-en schepen; v0.5 missies, facties en reputatie; v0.6 economie en handel;
+en schepen (beschikbaar); v0.5 missies, facties en reputatie; v0.6 economie en handel;
 v0.7 bedrijven en personeel; v0.8 uitgebreide wereldtijdlijn en nieuws;
 v0.9 huisregels, GM-tools en back-ups; v2.x stations, kolonies, vloot,
 politiek, oorlog, onderzoek en crafting; v3.0 nalatenschap.
 De campagnekas en personages gebruiken een credits-transactielogboek; de markt en automatische aankopen volgen later.
 Het log toont de laatste 50 toegestane items; de volledige geschiedenis
 blijft in de database. Geen automatische tijdlijnsimulatie, PWA/offline
-of volledige automatische backup in v0.3.
+of volledige automatische backup in v0.4.

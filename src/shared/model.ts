@@ -3,7 +3,7 @@ export type User = {id:string;email:string;name:string;isAdmin:boolean};
 export type Campaign = {id:string;name:string;description:string;era:string;galaxyDate:string;location:string;chapter:string;treasury:number;role:Role};
 export type Member = {id:string;name:string;role:Role};
 export type EventRecord = {id:string;message:string;actor:string;privateToGm:boolean;createdAt:string};
-export type Dashboard = {campaign:Campaign;members:Member[];events:EventRecord[];characterCount:number};
+export type Dashboard = {campaign:Campaign;members:Member[];events:EventRecord[];characterCount:number;locationCount:number;shipCount:number};
 export const canManage=(role:Role)=>['admin','gm','assistant_gm'].includes(role);
 export const canManageMembers=(role:Role)=>['admin','gm'].includes(role);
 export const moduleRegistry = [
@@ -22,7 +22,7 @@ export const moduleRegistry = [
  ['legacy','Nalatenschap','Legacy','3.0']
 ] as const;
 
-export const VERSION='0.3.0';
+export const VERSION='0.4.0';
 export type CharacterStatus='active'|'retired'|'deceased';
 export type Rating={name:string;value:number};
 export type Sheet={health:number;maxHealth:number;strain:number;maxStrain:number;attributes:Rating[];skills:Rating[];notes:string};
@@ -58,3 +58,18 @@ export type ItemDraft={name:string;category:string;description:string;quantity:n
 export type InventoryItem=ItemDraft & {id:string;storeRef:string;revision:number};
 export type InventoryEvent={id:string;action:'grant'|'adjust'|'consume'|'equip'|'transfer';itemName:string;quantity:number;fromRef:string|null;toRef:string|null;actor:string;createdAt:string;details:Record<string,unknown>};
 export type InventoryData={stores:AssetStore[];items:InventoryItem[];events:InventoryEvent[];nextBefore:string|null};
+
+export type LocationKind='planet'|'moon'|'station'|'system'|'other';
+export type LocationDraft={name:string;kind:LocationKind;region:string;x:number;y:number;description:string;hidden:boolean;archived:boolean};
+export type GalaxyLocation=LocationDraft & {id:string;revision:number};
+export type RouteDraft={name:string;originId:string;destinationId:string;hours:number;fuelCost:number;hidden:boolean;active:boolean};
+export type GalaxyRoute=RouteDraft & {id:string;revision:number};
+export type GalaxyData={locations:GalaxyLocation[];routes:GalaxyRoute[]};
+export type ShipStatus='docked'|'active'|'damaged'|'retired'|'destroyed';
+export type ShipStats={hull:number;maxHull:number;shield:number;maxShield:number;fuel:number;maxFuel:number;cargoCapacity:number;crewCapacity:number;hyperdrive:string};
+export type CrewAssignment={characterId:string;duty:string};
+export type ShipDraft={name:string;shipClass:string;ownerCharacterId:string|null;locationId:string|null;status:ShipStatus;stats:ShipStats;notes:string;upgrades:string[];crew:CrewAssignment[]};
+export type Ship=Omit<ShipDraft,'crew'> & {id:string;revision:number;ownerName:string|null;locationName:string|null;locationRestricted:boolean;crew:(CrewAssignment&{name:string})[];canTravel:boolean};
+export type ShipEvent={id:string;action:'created'|'updated'|'travel';actor:string;fromName:string|null;toName:string|null;routeName:string|null;hours:number|null;fuelCost:number|null;createdAt:string};
+export type ShipData={ships:Ship[];locations:GalaxyLocation[];routes:GalaxyRoute[];characters:{id:string;name:string;status:CharacterStatus}[]};
+export const defaultShipStats=():ShipStats=>({hull:10,maxHull:10,shield:0,maxShield:0,fuel:20,maxFuel:20,cargoCapacity:10,crewCapacity:4,hyperdrive:''});

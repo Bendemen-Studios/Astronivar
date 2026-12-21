@@ -14,6 +14,8 @@ import {VERSION,type User,type Campaign,type Role,canManage,canManageMembers} fr
 import {registerRpgRoutes} from './rpg-routes.js';
 import {registerAssetRoutes} from './asset-routes.js';
 import {AssetError} from './asset-rules.js';
+import {registerGalaxyRoutes} from './galaxy-routes.js';
+import {GalaxyError} from './galaxy-rules.js';
 
 const app=express(), server=createServer(app);
 const origin=process.env.APP_ORIGIN||'http://localhost:3000';
@@ -88,7 +90,9 @@ app.get('/api/campaigns/:id',route(async(req,res)=>{
  const members=await query('SELECT u.id,u.name,m.role FROM campaign_members m JOIN users u ON m.user_id=u.id WHERE m.campaign_id=? ORDER BY u.name',[c.id]);
  const rows=await query('SELECT e.id,e.message,u.name AS actor,e.private_to_gm,e.created_at FROM campaign_events e JOIN users u ON e.actor_id=u.id WHERE e.campaign_id=? AND (e.private_to_gm=FALSE OR ?=TRUE) ORDER BY e.created_at DESC,e.id DESC LIMIT 50',[c.id,canManage(c.role)]);
  const counts=await query('SELECT COUNT(*) AS count FROM characters WHERE campaign_id=? AND status=\'active\' AND (?=TRUE OR (owner_id=? AND ?=TRUE))',[c.id,canManage(c.role),u.id,c.role==='player']);
- res.json({campaign:c,members,characterCount:Number(counts[0].count),events:rows.map((r:any)=>({id:r.id,message:r.message,actor:r.actor,privateToGm:!!r.private_to_gm,createdAt:r.created_at}))});
+ const locationCount=await query('SELECT COUNT(*) AS count FROM galaxy_locations WHERE campaign_id=? AND archived=FALSE AND (?=TRUE OR hidden=FALSE)',[c.id,canManage(c.role)]);
+ const shipCount=await query('SELECT COUNT(*) AS count FROM ships s LEFT JOIN characters ch ON ch.id=s.owner_character_id WHERE s.campaign_id=? AND (?=TRUE OR s.owner_character_id IS NULL OR (?=TRUE AND (ch.owner_id=? OR EXISTS(SELECT 1 FROM ship_crew sc JOIN characters cm ON cm.id=sc.character_id WHERE sc.ship_id=s.id AND cm.owner_id=?))))',[c.id,canManage(c.role),c.role==='player',u.id,u.id]);
+ res.json({campaign:c,members,characterCount:Number(counts[0].count),locationCount:Number(locationCount[0].count),shipCount:Number(shipCount[0].count),events:rows.map((r:any)=>({id:r.id,message:r.message,actor:r.actor,privateToGm:!!r.private_to_gm,createdAt:r.created_at}))});
 }));
 app.patch('/api/campaigns/:id',route(async(req,res)=>{
  const u=await requireUser(req),c=await campaign(u,req.params.id);ensure(canManage(c.role));const b=campaignSchema.parse(req.body);
@@ -119,13 +123,14 @@ io.on('connection',socket=>{socket.on('watch',async(id:unknown)=>{try{if(typeof 
 async function notify(id:string,privateToGm=false,ownerId?:string|null){const sockets=await io.in('campaign:'+id).fetchSockets();for(const s of sockets){try{const u=await auth(s.handshake.headers.cookie);if(!u)throw Error();const c=await campaign(u,id);if(!privateToGm||canManage(c.role)||u.id===ownerId)s.emit('campaign-changed',id);}catch{s.emit('access-lost');await s.leave('campaign:'+id);}}}
 registerRpgRoutes(app,{requireUser,campaign,notify,fail:(status,message)=>{throw new HttpError(status,message);}});
 registerAssetRoutes(app,{requireUser,campaign,notify,fail:(status,message)=>{throw new HttpError(status,message);}});
+registerGalaxyRoutes(app,{requireUser,campaign,notify,fail:(status,message)=>{throw new HttpError(status,message);}});
 app.use('/api',(_req,res)=>{res.status(404).json({error:'Not found'});});
 app.use(express.static(resolve('dist/client')));
 app.get('*',(_req,res)=>res.sendFile(resolve('dist/client/index.html')));
 app.use((err:any,_req:Request,res:Response,_next:NextFunction)=>{
- if(err instanceof HttpError||err instanceof AssetError){res.status(err.status).json({error:err.message});return;}
+ if(err instanceof HttpError||err instanceof AssetError||err instanceof GalaxyError){res.status(err.status).json({error:err.message});return;}
  if(err instanceof ZodError){res.status(400).json({error:err.issues.map(i=>i.path.join('.')+': '+i.message).join('; ')});return;}
- if(err.code==='ER_DUP_ENTRY'){res.status(409).json({error:'Email already exists'});return;}
+ if(err.code==='ER_DUP_ENTRY'){res.status(409).json({error:_req.path==='/api/users'?'Email already exists':'Duplicate name or record'});return;}
  if(err.status===400){res.status(400).json({error:'Invalid request'});return;}
  console.error(err);res.status(500).json({error:'Internal server error'});
 });
