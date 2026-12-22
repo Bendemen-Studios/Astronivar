@@ -1,4 +1,9 @@
 # Changelog
+## 0.17.1 — Complimentary campaign plans
+- Admin-only campaign gifts, optional expiry, replacement, revocation and audit history.
+- Higher of verified paid tier and gift applies; no automatic Mollie charges or cancellation.
+- Existing seat checks and AI gates use the effective tier.
+
 ## 0.17.0 — GM Toolkit & Custom House Rules
 - Add public custom rules, difficulty presets, optional natural 1/20 outcomes, and GM-only session planning/checklist.
 - Apply house rules server-side in d20 and skill checks and public AI GM context.

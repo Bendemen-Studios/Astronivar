@@ -10,5 +10,7 @@ export type AccessTier=Tier|'open';
 export const accessRules=(tier:AccessTier)=>tier==='open'?{players:Infinity,gm:1,ai:true}:TIERS[tier];
 export type PaidTier=Exclude<Tier,'free'>;
 export type CampaignMode='manual'|'automatic';
-export type PlanView={tier:Tier;mode:CampaignMode;aiAllowed:boolean;players:number;gms:number;maxPlayers:number|null;overLimit:boolean;owner:boolean;member:boolean;canPurchase:boolean;inviteCode?:string;billingEnabled:boolean;testMode:boolean;billing?:{tier:PaidTier;state:string;paidUntil:number;canCancel:boolean;canResume:boolean}};
+export type PlanGrant={id:string;tier:PaidTier;expiresAt:number|null};
+export type AdminPlanGrant=PlanGrant & {grantedAt:number;grantedBy:string;reason:string;revokedAt:number|null;revokedBy:string|null;active:boolean};
+export type PlanView={tier:Tier;mode:CampaignMode;aiAllowed:boolean;players:number;gms:number;maxPlayers:number|null;overLimit:boolean;owner:boolean;member:boolean;canPurchase:boolean;canGrant:boolean;grant?:PlanGrant;inviteCode?:string;billingEnabled:boolean;testMode:boolean;billing?:{tier:PaidTier;state:string;paidUntil:number;canCancel:boolean;canResume:boolean}};
 export const eur=(tier:Tier)=>(TIERS[tier].cents/100).toFixed(2);

@@ -1,8 +1,11 @@
-# Astronivar — Campaign Command v0.17.0
+# Astronivar — Campaign Command v0.17.1
 
 Een zelfstandige Nederlandse/Engelse webapp voor een permanente tabletop
 space-opera-campagne, ontworpen voor zelfhosting. Compatibel met elke eigen
 campagnetijdlijn; officiële spelregels blijven extern. Een oorspronkelijk sciencefiction-universum met eigen facties, locaties en catalogus.
+
+## v0.17.1 — Complimentary campaign plans
+Platform administrators can select any campaign and use Campaign Management → Game mode & invites → Complimentary campaign plan to grant a paid tier without a Mollie transaction. Choose unlimited duration or a fixed term, replace or revoke the grant, and review the audit history. Existing verified paid entitlements are never lowered by a grant; the higher of the active gift and actual paid tier applies. On expiry or revocation, the campaign falls back to its paid tier or Free. No characters or campaign data are deleted; automatic mode pauses if no eligible tier remains. Existing paid subscriptions and pending checkouts are not cancelled automatically. Migration 029 is additive.
 
 ## v0.17.0 — GM Toolkit & Custom House Rules
 Campaign management now includes public house rules, editable difficulty presets (1–40), optional natural 1/20 outcomes, and GM-only session agenda, private preparation notes and checklist. Rules are applied by the server to freeform d20 and character skill checks, including physical rolls. Fixed combat, economy and progression mechanics are unchanged. Only public rules enter the AI GM context; editing is revision-checked and requires GM privileges.

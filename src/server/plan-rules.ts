@@ -1,3 +1,4 @@
+import {activeGrantTier,higherTier,type GrantRow} from './plan-grants.js';
 import {accessRules,type AccessTier,type Tier,type CampaignMode} from '../shared/plans.js';
 import {fromStoredTier} from './billing-tier-storage.js';
 import {AssetError} from './asset-rules.js';
@@ -6,7 +7,7 @@ export function effectiveTier(row:{tier?:unknown;paid_until?:number;provider_mod
  return row&&tier&&(row.provider_mode!=='test'||(process.env.MOLLIE_ALLOW_TEST==='true'&&process.env.MOLLIE_API_KEY?.startsWith('test_')))&&Number(row.paid_until)>now?tier:'free';
 }
 // Paid entitlement depends on a verified, unexpired payment, not a subscription status or checkout redirect.
-export const campaignAccessTier=(row:Parameters<typeof effectiveTier>[0]=null,now=Date.now()):Tier=>effectiveTier(row,now);
+export const campaignAccessTier=(row:Parameters<typeof effectiveTier>[0]=null,now=Date.now(),grant:GrantRow|null=null):Tier=>higherTier(effectiveTier(row,now),activeGrantTier(grant,now));
 export type Seat={user_id:string;role:string;player_mode?:number|boolean};
 export function seats(rows:Seat[]){
  return {gms:rows.filter(r=>r.role==='gm'||r.role==='assistant_gm').length,players:rows.filter(r=>r.role==='player'||((r.role==='gm'||r.role==='assistant_gm')&&r.player_mode)).length};

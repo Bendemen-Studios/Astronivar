@@ -1,3 +1,4 @@
+import {grantSchema,grantAudit,grantExpiry} from './plan-grants.js';
 import {enqueueMail,mailReady} from './legal-mail.js';
 import {purchaseSummary} from './legal-rules.js';
 import {termsVersion} from '../shared/legal.js';
@@ -142,8 +143,31 @@ export function registerCampaignPlans(app:Express,ctx:Ctx){
   const {u,c}=await guard(req),p=await planState(pool,c.id);
   const [cc]=await pool.query('SELECT created_by FROM campaigns WHERE id=?',[c.id]),isOwner=cc.created_by===u.id||u.isAdmin;
   const member=p.members.some(m=>m.user_id===u.id),b=p.billing;
-  const v:PlanView={tier:p.tier,mode:p.mode,aiAllowed:p.automatic,players:p.players,gms:p.gms,maxPlayers:accessRules(p.tier).players,overLimit:!fits(p.tier,p.members,p.mode),owner:isOwner,member,canPurchase:p.members.some(m=>m.user_id===u.id&&m.role!=='spectator'),billingEnabled:campaignBillingEnabled()&&(providerMode()!=='live'||mailReady()),testMode:providerMode()==='test',...(isOwner&&p.settings?.invite_code?{inviteCode:p.settings.invite_code}:{}),...(b?{billing:{tier:requireStoredTier(b.tier),state:b.state,paidUntil:Number(b.paid_until),canCancel:b.payer_id===u.id||u.isAdmin,canResume:b.payer_id===u.id&&b.state==='pending'&&!!b.renewal_allowed}}:{})};
+  const v:PlanView={tier:p.tier,mode:p.mode,aiAllowed:p.automatic,players:p.players,gms:p.gms,maxPlayers:accessRules(p.tier).players,overLimit:!fits(p.tier,p.members,p.mode),owner:isOwner,member,canGrant:u.isAdmin,...(p.grant?{grant:p.grant}:{}),canPurchase:p.members.some(m=>m.user_id===u.id&&m.role!=='spectator'),billingEnabled:campaignBillingEnabled()&&(providerMode()!=='live'||mailReady()),testMode:providerMode()==='test',...(isOwner&&p.settings?.invite_code?{inviteCode:p.settings.invite_code}:{}),...(b?{billing:{tier:requireStoredTier(b.tier),state:b.state,paidUntil:Number(b.paid_until),canCancel:b.payer_id===u.id||u.isAdmin,canResume:b.payer_id===u.id&&b.state==='pending'&&!!b.renewal_allowed}}:{})};
   res.json(v);
+ }));
+ // Grants are entitlements rather than payments. Only platform administrators can create or revoke them.
+ const adminGuard=async(req:Request)=>{const u=await ctx.requireUser(req);if(!u.isAdmin)throw new AssetError(403,'Administrator required');return {u,c:await ctx.campaign(u,req.params.id)};};
+ app.get(path+'/grants',route(async(req,res)=>{
+  const {c}=await adminGuard(req);
+  const rows=await pool.query('SELECT g.*,u.name AS granter_name,r.name AS revoker_name FROM campaign_plan_grants g LEFT JOIN users u ON u.id=g.granted_by LEFT JOIN users r ON r.id=g.revoked_by WHERE g.campaign_id=? ORDER BY g.granted_ms DESC,g.id DESC LIMIT 50',[c.id]);
+  res.json(rows.map((r:any)=>grantAudit(r)));
+ }));
+ app.post(path+'/grants',limit,route(async(req,res)=>{
+  const {u,c}=await adminGuard(req),b=grantSchema.parse(req.body),id=randomUUID();
+  await transaction(c.id,async db=>{
+   const now=Date.now();
+   // Serialize replacement with the same campaign lock as checkout and membership changes.
+   await db.query('UPDATE campaign_plan_grants SET revoked_ms=?,revoked_by=? WHERE campaign_id=? AND revoked_ms IS NULL',[now,u.id,c.id]);
+   await db.query('INSERT INTO campaign_plan_grants(id,campaign_id,tier,granted_by,granted_ms,expires_ms,reason) VALUES(?,?,?,?,?,?,?)',[id,c.id,b.tier,u.id,now,grantExpiry(b.durationDays,now),b.reason]);
+  });await ctx.notify(c.id);res.status(201).json({id});
+ }));
+ app.delete(path+'/grants/:grantId',limit,route(async(req,res)=>{
+  const {u,c}=await adminGuard(req),id=z.string().uuid().parse(req.params.grantId);
+  await transaction(c.id,async db=>{
+   const result=await db.query('UPDATE campaign_plan_grants SET revoked_ms=?,revoked_by=? WHERE id=? AND campaign_id=? AND revoked_ms IS NULL',[Date.now(),u.id,id,c.id]);
+   if(!result.affectedRows)throw new AssetError(409,'Grant already revoked or unavailable');
+  });await ctx.notify(c.id);res.json({ok:true});
  }));
  app.post(path+'/invite',route(async(req,res)=>{
   const {u,c}=await guard(req),code=randomBytes(24).toString('hex');
@@ -181,6 +205,7 @@ export function registerCampaignPlans(app:Express,ctx:Ctx){
     if(b.state==='cancelled'&&b.first_payment_id){const [recorded]=await db.query('SELECT payment_id FROM campaign_payments WHERE payment_id=?',[b.first_payment_id]);if(!recorded){if(b.provider_mode!==providerMode())throw new AssetError(409,'Previous checkout needs support review');const payment=await mollie('/payments/'+b.first_payment_id);if(!['failed','expired','canceled'].includes(payment.status))throw new AssetError(409,'Refresh the previous payment or contact support before starting another checkout');}}
     const [w]=await db.query("SELECT attempt_id FROM withdrawal_requests WHERE attempt_id=? AND (status IN ('received','review') OR renewal_stopped=FALSE)",[b.attempt_id]);if(w)throw new AssetError(409,'A withdrawal is under review');}
    if(b?.state==='pending'){if(!b.renewal_allowed||b.provider_mode!==providerMode()||b.payer_id!==u.id||fromStoredTier(b.tier)!==tier)throw new AssetError(409,'A checkout is already pending');return;}
+   if(p.grant&&TIERS[tier].players<=TIERS[p.grant.tier].players)throw new AssetError(409,'This plan is already covered by a complimentary grant');
    if(b&&(Number(b.paid_until)>Date.now()||b.state==='active'))throw new AssetError(409,'Cancel renewal and wait until the paid period ends before changing plans');
    await db.query('DELETE FROM campaign_billing WHERE campaign_id=?',[c.id]);
    const attempt=randomUUID();

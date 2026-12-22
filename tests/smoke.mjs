@@ -59,6 +59,23 @@ assert.equal((await req(cp+'/universe','PUT',{...customDraft,name:'Changed world
 assert.equal((await req(cp+'/universe','PUT',{...customDraft,revision:1},a.cookie)).status,409);
 assert.equal((await req(cp+'/universe','GET',undefined,a.cookie)).data.name,'Changed world');
 assert.equal((await req(cp+'/galaxy/starter','POST',{withRoutes:true},a.cookie)).data.created,3);
+// Complimentary plans are platform-admin-only and do not create or alter payments.
+const grants=cp+'/plan/grants',giftBody={tier:'voyager',durationDays:null,reason:'Private gift reason'};
+assert.equal((await req(grants,'GET',undefined,player.cookie)).status,403);
+assert.equal((await req(grants,'POST',giftBody,player.cookie)).status,403);
+const gifted=await req(grants,'POST',giftBody,a.cookie);assert.equal(gifted.status,201);
+const giftView=await req(cp+'/plan','GET',undefined,player.cookie);
+assert.equal(giftView.data.tier,'voyager');assert.equal(giftView.data.maxPlayers,8);assert.equal(giftView.data.grant.id,gifted.data.id);assert.equal(giftView.data.billing,undefined);assert.equal(giftView.data.grant.reason,undefined);
+assert.equal((await req(cp+'/plan/mode','PUT',{mode:'automatic'},a.cookie)).status,200);
+assert.equal((await req(cp+'/plan','GET',undefined,player.cookie)).data.aiAllowed,true);
+assert.equal((await req(grants+'/'+gifted.data.id,'DELETE',undefined,player.cookie)).status,403);
+const replacement=await req(grants,'POST',{tier:'constellation',durationDays:7,reason:'Upgrade gift'},a.cookie);assert.equal(replacement.status,201);
+assert.equal((await req(cp+'/plan','GET',undefined,player.cookie)).data.tier,'constellation');
+assert.equal((await req(grants+'/'+gifted.data.id,'DELETE',undefined,a.cookie)).status,409);
+assert.equal((await req(grants+'/'+replacement.data.id,'DELETE',undefined,a.cookie)).status,200);
+const afterGrant=await req(cp+'/plan','GET',undefined,player.cookie);assert.equal(afterGrant.data.tier,'free');assert.equal(afterGrant.data.aiAllowed,false);assert.equal(afterGrant.data.grant,undefined);
+assert.equal((await req(cp+'/plan/mode','PUT',{mode:'manual'},a.cookie)).status,200);
+assert.equal((await req(grants,'GET',undefined,a.cookie)).data.length,2);
 const kitPath=cp+'/toolkit';
 const kit=await req(kitPath,'GET',undefined,a.cookie);assert.equal(kit.status,200);assert.equal(kit.data.revision,0);
 const tk={revision:0,rules:{summary:'Test rules',easy:8,standard:12,hard:18,naturalOutcomes:true,rules:[{title:'Travel',text:'Roll for hazards.'}]},prep:{sessionTitle:'Next adventure',agenda:'One scene',privateNotes:'Secret GM detail',checklist:[{text:'Prepare map',done:false}]}};
