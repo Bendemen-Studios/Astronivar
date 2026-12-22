@@ -1,8 +1,13 @@
-# Astronivar — Campaign Command v0.15.4
+# Astronivar — Campaign Command v0.15.5
 
 Een zelfstandige Nederlandse/Engelse webapp voor een permanente tabletop
 space-opera-campagne, ontworpen voor zelfhosting. Compatibel met elke eigen
 campagnetijdlijn; officiële spelregels blijven extern. Een oorspronkelijk sciencefiction-universum met eigen facties, locaties en catalogus.
+
+## v0.15.5 — Astronivar Core & Nexus licenses
+Astronivar Core is the original d20 rules layer; Astronivar Nexus is Bendemen's original setting and excluded from licenses. /licenses offers a signed-in noncommercial Free License and a downloadable JSON starter pack. Paid commercial IP rights are separate from free play. Basic costs EUR 800/year excl. VAT (EUR 968 incl. Dutch VAT), Advanced EUR 1,200/year excl. VAT (EUR 1,452 incl. Dutch VAT). Only Advanced waives contractual attribution. Dutch business checkout requires company details and explicit annual renewal consent; international licensing is handled manually.
+
+**Before going live:** review license terms and ownership of downloadable materials, arrange VAT invoices (payment confirmations are not invoices), confirm Mollie recurring payment approval, and configure the existing legal mail relay. Test with MOLLIE_API_KEY=test_... and MOLLIE_ALLOW_TEST=true first. After validating first payment, recurring subscription, cancellation, refund, and renewal in the sandbox, set MOLLIE_ENABLE_IP_LICENSES=true alongside MOLLIE_ENABLE_LIVE=true and the live key. The extra IP-license switch does not enable paid gameplay. Keep the matching key configured to process cancellations and webhooks, even if sales are disabled. The webhook is /api/licenses/webhook. Monitor logs and Mollie dashboard for failed reconciliation. License migration 024 is additive. Business invoices must be issued through your accounting system; payment confirmations and renewal reminders use the legal mail outbox.
 
 ## v0.15.4 — Free play & optional donations
 All game features are free with no subscription-based player cap. Manual mode still requires one GM and the voice room retains its technical connection limit. No new subscription checkout or recurring subscriptions are created.

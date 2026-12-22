@@ -1,3 +1,4 @@
+import {registerIpLicenseRoutes,registerIpLicenseWebhook,startIpLicenses} from './ip-license-routes.js';
 import {registerLegalSafety} from './legal-safety.js';
 import {startLegalMail} from './legal-mail.js';
 import {registerIndustry,startIndustry} from './industry.js';
@@ -60,6 +61,7 @@ app.use(helmet({strictTransportSecurity:secure?undefined:false,contentSecurityPo
 app.use(express.json({limit:'128kb'}));
 registerMollieWebhook(app);
 registerDonationWebhook(app);
+registerIpLicenseWebhook(app);
 app.use('/api',(req,res,next)=>{
  res.set('Cache-Control','no-store');
  if(!['GET','HEAD','OPTIONS'].includes(req.method)&&req.headers.origin!==origin) {res.status(403).json({error:'Invalid request origin'});return;}
@@ -177,6 +179,7 @@ io.on('connection',socket=>{socket.on('watch',async(id:unknown)=>{try{if(typeof 
 async function notify(id:string,privateToGm=false,ownerId?:string|null){const sockets=await io.in('campaign:'+id).fetchSockets();for(const s of sockets){try{const u=await auth(s.handshake.headers.cookie);if(!u)throw Error();const c=await campaign(u,id);if(!privateToGm||canManage(c.role)||u.id===ownerId)s.emit('campaign-changed',id);}catch{s.emit('access-lost');await s.leave('campaign:'+id);}}}
 registerCampaignPlans(app,{requireUser,campaign,notify});
 registerDonationRoutes(app,requireUser);
+registerIpLicenseRoutes(app,requireUser);
 registerLegalSafety(app,{requireUser,requireAdmin,auth,disconnect:async id=>{for(const socket of await io.fetchSockets()){const user=socket.data.userId;if(user===id)socket.disconnect(true);else if(!await auth(socket.handshake.headers.cookie))socket.disconnect(true);}}});
 registerMultiplayer(app,{requireUser,campaign,notify});
 registerCommunityEvents(app,{requireUser});
@@ -228,6 +231,7 @@ startIndustry(notify);
 startLegalMail();
 startWithdrawalQueue();
 startSubscriptionShutdown();
+startIpLicenses();
 await query('DELETE FROM sessions WHERE expires_at<=UTC_TIMESTAMP()');
 const cleanup=setInterval(()=>void query('DELETE FROM sessions WHERE expires_at<=UTC_TIMESTAMP()').catch(console.error),3600000);cleanup.unref();
 server.listen(port,'0.0.0.0',()=>console.log('Astronivar listening on '+port));

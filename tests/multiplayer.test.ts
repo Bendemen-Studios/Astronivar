@@ -36,5 +36,5 @@ test('Astronivar preserves the original default multiplayer continuity',()=>{
  const renamed={...previous,continuity:'Astronivar Prime'};
  assert.ok(meetingPlayable(previous,renamed,previous));
  assert.ok(!timelineMatch(previous,{...renamed,continuity:'Custom timeline'}));
- assert.equal(universe.name,'Astronivar');
+ assert.equal(universe.name,'Astronivar Nexus');
 });

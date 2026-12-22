@@ -1,4 +1,9 @@
 # Changelog
+## 0.15.5 — Astronivar Core & Nexus licensing
+- Name the d20 system Astronivar Core and the original setting Astronivar Nexus.
+- Add public license page, account acceptance records, gated original starter assets and commercial IP licensing via separate annual Mollie subscriptions.
+- Free gameplay and donations unchanged. Additive migration 024; live licensing requires explicit configuration and mail relay.
+
 ## 0.15.4 — Free play and optional donations
 - All campaigns have free access to manual and automatic modes and unlimited player seats. Manual GM and technical limits still apply.
 - Disable subscription checkout and new recurring payments. Add durable automatic Mollie cancellation queue for existing subscriptions.

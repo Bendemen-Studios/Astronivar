@@ -15,6 +15,20 @@ const a=await req('/auth/login','POST',{email,password,playAgeConfirmed:true});a
 const addr='smoke-'+Date.now()+'@example.com',pw='test-only-password-456';
 assert.equal((await req('/users','POST',{name:'Test player',email:addr,password:pw},a.cookie)).status,201);
 const player=await req('/auth/login','POST',{email:addr,password:pw,playAgeConfirmed:true});assert.equal(player.status,200);
+// IP licenses are separate from campaign access and require account-specific consent.
+assert.equal((await req('/licenses/config')).data.enabled,false);
+assert.equal((await req('/licenses/me')).status,401);
+assert.equal((await req('/licenses/download')).status,401);
+assert.equal((await req('/licenses/download','GET',undefined,player.cookie)).status,403);
+assert.equal((await req('/licenses/free','POST',{termsVersion:'2026-12-22-v1',accepted:false},player.cookie)).status,400);
+assert.equal((await req('/licenses/free','POST',{termsVersion:'wrong',accepted:true},player.cookie)).status,400);
+assert.equal((await req('/licenses/free','POST',{termsVersion:'2026-12-22-v1',accepted:true},player.cookie)).status,200);
+assert.equal((await req('/licenses/free','POST',{termsVersion:'2026-12-22-v1',accepted:true},player.cookie)).status,200);
+assert.equal((await req('/licenses/download','GET',undefined,player.cookie)).data.grant.tier,'free');
+assert.equal((await req('/licenses/me','GET',undefined,player.cookie)).data.free,true);
+assert.equal((await req('/licenses/:id/cancel'.replace(':id',randomUUID()),'POST',{},player.cookie)).status,404);
+assert.equal((await req('/licenses/admin','GET',undefined,player.cookie)).status,403);
+assert.equal((await req('/licenses/admin','GET',undefined,a.cookie)).status,200);
 const body={name:'Test '+Date.now(),description:'',era:'Test era',galaxyDate:'1',location:'Test world',chapter:'Test',treasury:5000};
 const c=await req('/campaigns','POST',body,a.cookie);assert.equal(c.status,201);const path='/campaigns/'+c.data.id;
 assert.equal((await req(path,'GET',undefined,player.cookie)).status,404);

@@ -40,3 +40,5 @@
 .cookie-banner h2{font-size:1.1rem;margin:0 0 8px}.cookie-banner p{font-size:.9rem;line-height:1.5}.cookie-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}.cookie-actions button{flex:1}
 
 .render-boundary{display:contents}.render-fallback{margin:12px 0}.render-fallback-full{max-width:640px;margin:12vh auto;padding:24px}
+
+.license-page{max-width:1120px;width:100%;margin:auto}.license-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin:24px 0}.license-card{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:20px;border:1px solid #536176;border-radius:12px;background:rgba(127,151,192,.06)}.license-card h2{font-size:1.05rem;margin:0}.license-card .license-price{font-size:2rem;line-height:1.2}.license-card ul{padding-left:20px;flex:1}.license-page .history-card{margin:16px 0;padding:16px;display:grid;gap:10px}.license-page li{margin-bottom:6px}
