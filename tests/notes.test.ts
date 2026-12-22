@@ -31,3 +31,23 @@ test('failed or overloaded endpoints report a controlled error; limits bounded',
  assert.equal(noteLimits({NOTETAKER_RPD:'-5',NOTETAKER_RPM:'1000'}).perDay,120);
  assert.equal(noteLimits({NOTETAKER_RPD:'10',NOTETAKER_RPM:'2'}).perMinute,2);
 });
+
+import {redactNotes,consentStatus} from '../src/server/note-privacy.js';
+test('note privacy removes known names and common personal identifiers while keeping story content',()=>{
+ const result=redactNotes('Alice Example and ALICE explore Vesper. alice@example.com 06 12345678 https://example.com/a 192.168.1.1',['Alice Example','Alice']);
+ assert.equal(result,'[participant] and [participant] explore Vesper. [email] [phone] [link] [address]');
+ assert.equal(redactNotes('Aliceville and a d20 roll',['Alice']),'Aliceville and a d20 roll');
+});
+test('all unique connected players and GM must consent; withdrawal blocks recording',()=>{
+ assert.deepEqual(consentStatus(['gm','p','p'],['gm']),{required:2,granted:1,ready:false});
+ assert.equal(consentStatus(['gm','p'],['gm','p']).ready,true);
+ assert.equal(consentStatus(['gm','p','new'],['gm','p']).ready,false);
+});
+
+import {readFileSync} from 'node:fs';
+test('consent and retention tables use additive MariaDB schema; reports expire with notes',()=>{
+ const sql=readFileSync('migrations/022_note_privacy.sql','utf8');
+ for(const table of ['note_recording_consent','note_report_origin','note_recording_runs'])assert.match(sql,new RegExp('CREATE TABLE IF NOT EXISTS '+table));
+ const retention=readFileSync('src/server/note-privacy.ts','utf8');
+ assert.match(retention,/INTERVAL 1 YEAR/);assert.match(retention,/DELETE r FROM session_reports r JOIN note_report_origin/);
+});

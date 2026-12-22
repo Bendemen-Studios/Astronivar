@@ -1,3 +1,5 @@
+import {registerLegalSafety} from './legal-safety.js';
+import {startLegalMail} from './legal-mail.js';
 import {registerIndustry,startIndustry} from './industry.js';
 import {termsVersion} from '../shared/legal.js';
 import {legalConfig} from './legal-config.js';
@@ -10,7 +12,7 @@ import {registerMultiplayer,startGlobalMissions} from './multiplayer.js';
 import {registerIntelligence} from './intelligence.js';
 import {registerAiGm} from './ai-gm.js';
 import {registerLegacyQuests} from './legacy-quests.js';
-import {registerCampaignPlans,registerMollieWebhook} from './campaign-plans.js';
+import {registerCampaignPlans,registerMollieWebhook,startWithdrawalQueue} from './campaign-plans.js';
 import {effectiveTier} from './plan-rules.js';
 import {TIERS} from '../shared/plans.js';
 import {planState,validateMember} from './plan-db.js';
@@ -18,6 +20,7 @@ import {transaction} from './asset-routes.js';
 import {aiDiagnostics} from './diagnostics.js';
 import {registerAutonomy} from './autonomy.js';
 import {registerBusinessRoutes} from './business-routes.js';
+import {purgeExpiredNotes,sanitizeLegacyNotes} from './note-privacy.js';
 import {registerNoteRoutes} from './note-routes.js';
 import {registerEconomyRoutes} from './economy-routes.js';
 import 'dotenv/config';
@@ -65,7 +68,7 @@ const query=async(sql:string,params:unknown[]=[])=>pool.query(sql,params);
 const userFromRow=(r:any):User=>({id:r.id,email:r.email,name:r.name,isAdmin:!!r.is_admin});
 async function auth(cookie?:string):Promise<User|null>{
  const token=getToken(cookie);if(!token)return null;
- const rows=await query('SELECT u.* FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>UTC_TIMESTAMP()',[tokenHash(token)]);
+ const rows=await query("SELECT u.* FROM sessions s JOIN users u ON u.id=s.user_id JOIN user_safety a ON a.user_id=u.id AND a.state='active' AND a.play_age_confirmed_at IS NOT NULL WHERE s.token_hash=? AND s.expires_at>UTC_TIMESTAMP()",[tokenHash(token)]);
  return rows.length?userFromRow(rows[0]):null;
 }
 async function requireUser(req:Request){const user=await auth(req.headers.cookie);if(!user)throw new HttpError(401,'Login required');return user;}
@@ -100,10 +103,12 @@ app.get('/api/admin/diagnostics',route(async(req,res)=>{
  res.json({version:VERSION,database,ai,stun:!!process.env.LIVE_STUN_URL,turn:!!(process.env.LIVE_TURN_URL&&process.env.LIVE_TURN_SECRET),secure});
 }));
 app.post('/api/auth/login',loginLimiter,route(async(req,res)=>{
- const input=credentials.parse(req.body);
+ const input=credentials.extend({playAgeConfirmed:z.literal(true)}).parse(req.body);
  const rows=await query('SELECT * FROM users WHERE email=?',[input.email]);
  const valid=await verifyPassword(input.password,rows[0]?.password_hash||fakeHash);
  if(!rows.length||!valid)throw new HttpError(401,'Invalid email or password');
+ const [safety]=await query('SELECT state FROM user_safety WHERE user_id=?',[rows[0].id]);if(safety&&safety.state!=='active')throw new HttpError(403,'Account unavailable; use Report & appeal');
+ await query("INSERT INTO user_safety(user_id,play_age_confirmed_at) VALUES(?,CURRENT_TIMESTAMP) ON DUPLICATE KEY UPDATE play_age_confirmed_at=COALESCE(play_age_confirmed_at,CURRENT_TIMESTAMP)",[rows[0].id]);
  const previous=getToken(req.headers.cookie);if(previous)await query('DELETE FROM sessions WHERE token_hash=?',[tokenHash(previous)]);
  const token=newToken();await query('INSERT INTO sessions(token_hash,user_id,expires_at) VALUES (?,?,DATE_ADD(UTC_TIMESTAMP(),INTERVAL 7 DAY))',[tokenHash(token),rows[0].id]);
  res.cookie('lg_session',token,cookieOptions).json(userFromRow(rows[0]));
@@ -119,8 +124,8 @@ app.post('/api/auth/password',route(async(req,res)=>{
 }));
 app.get('/api/users',route(async(req,res)=>{await requireAdmin(req);res.json((await query('SELECT id,email,name,is_admin FROM users ORDER BY name')).map(userFromRow));}));
 app.post('/api/auth/register',loginLimiter,route(async(req,res)=>{
- const b=accountSchema.extend({termsAccepted:z.literal(true)}).parse(req.body),id=randomUUID(),db=await pool.getConnection();
- try{await db.beginTransaction();await db.query('INSERT INTO users (id,email,name,password_hash) VALUES (?,?,?,?)',[id,b.email,b.name,await hashPassword(b.password)]);await db.query('INSERT INTO user_terms_acceptance(user_id,terms_version) VALUES(?,?)',[id,termsVersion]);await db.commit();}catch(e){await db.rollback();throw e;}finally{db.release();}
+ const b=accountSchema.extend({termsAccepted:z.literal(true),playAgeConfirmed:z.literal(true)}).parse(req.body),id=randomUUID(),db=await pool.getConnection();
+ try{await db.beginTransaction();await db.query('INSERT INTO users (id,email,name,password_hash) VALUES (?,?,?,?)',[id,b.email,b.name,await hashPassword(b.password)]);await db.query('INSERT INTO user_terms_acceptance(user_id,terms_version) VALUES(?,?)',[id,termsVersion]);await db.query('INSERT INTO user_safety(user_id,play_age_confirmed_at) VALUES(?,CURRENT_TIMESTAMP)',[id]);await db.commit();}catch(e){await db.rollback();throw e;}finally{db.release();}
  res.status(201).json({ok:true});
 }));
 app.post('/api/users',route(async(req,res)=>{await requireAdmin(req);const b=accountSchema.parse(req.body);const id=randomUUID();await query('INSERT INTO users (id,email,name,password_hash) VALUES (?,?,?,?)',[id,b.email,b.name,await hashPassword(b.password)]);res.status(201).json({id,email:b.email,name:b.name,isAdmin:false});}));
@@ -168,6 +173,7 @@ io.use(async(socket,next)=>{try{const u=await auth(socket.handshake.headers.cook
 io.on('connection',socket=>{socket.on('watch',async(id:unknown)=>{try{if(typeof id!=='string')return;const u=await auth(socket.handshake.headers.cookie);if(!u)return socket.disconnect();await campaign(u,id);for(const r of socket.rooms)if(r!==socket.id)await socket.leave(r);await socket.join('campaign:'+id);}catch{socket.emit('access-lost');}});});
 async function notify(id:string,privateToGm=false,ownerId?:string|null){const sockets=await io.in('campaign:'+id).fetchSockets();for(const s of sockets){try{const u=await auth(s.handshake.headers.cookie);if(!u)throw Error();const c=await campaign(u,id);if(!privateToGm||canManage(c.role)||u.id===ownerId)s.emit('campaign-changed',id);}catch{s.emit('access-lost');await s.leave('campaign:'+id);}}}
 registerCampaignPlans(app,{requireUser,campaign,notify});
+registerLegalSafety(app,{requireUser,requireAdmin,auth,disconnect:async id=>{for(const socket of await io.fetchSockets()){const user=socket.data.userId;if(user===id)socket.disconnect(true);else if(!await auth(socket.handshake.headers.cookie))socket.disconnect(true);}}});
 registerMultiplayer(app,{requireUser,campaign,notify});
 registerCommunityEvents(app,{requireUser});
 registerWorldRoutes(app,{requireUser,campaign,notify});
@@ -205,12 +211,17 @@ app.use((err:any,_req:Request,res:Response,_next:NextFunction)=>{
  console.error(err);res.status(500).json({error:'Internal server error'});
 });
 await migrate();
+await sanitizeLegacyNotes();
+await purgeExpiredNotes();
+const noteRetention=setInterval(()=>void purgeExpiredNotes().catch(console.error),3600000);noteRetention.unref();
 startCycles();
 startIntelligence();
 startGlobalMissions();
 startCommunityEvents();
 startBusinessAutomation(notify);
 startIndustry(notify);
+startLegalMail();
+startWithdrawalQueue();
 await query('DELETE FROM sessions WHERE expires_at<=UTC_TIMESTAMP()');
 const cleanup=setInterval(()=>void query('DELETE FROM sessions WHERE expires_at<=UTC_TIMESTAMP()').catch(console.error),3600000);cleanup.unref();
 server.listen(port,'0.0.0.0',()=>console.log('Astronivar listening on '+port));

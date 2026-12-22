@@ -9,6 +9,8 @@ const startSchema=z.object({title:z.string().trim().min(1).max(120),mode:z.enum(
 const joinSchema=z.object({campaignId:z.string().uuid(),sessionId:z.string().uuid(),mode:z.enum(['remote','table'])});
 const signalSchema=z.object({to:z.string().max(100),description:z.object({type:z.enum(['offer','answer']),sdp:z.string().max(100000)}).optional(),candidate:z.object({candidate:z.string().max(4096),sdpMid:z.string().nullable().optional(),sdpMLineIndex:z.number().int().nullable().optional(),usernameFragment:z.string().nullable().optional()}).optional()}).refine(x=>!!x.description!==!!x.candidate);
 const maxPeers=8;
+const recordingPeers=new Map<string,{sessionId:string;userId:string}>();
+export function liveRecordingParticipants(sessionId:string){return [...recordingPeers.values()].filter(p=>p.sessionId===sessionId).map(p=>p.userId);}
 async function active(campaignId:string):Promise<LiveSession|null>{
  const rows=await pool.query('SELECT id,title,mode,started_at,started_by FROM live_sessions WHERE active_campaign=?',[campaignId]);
  const r=rows[0];return r?{id:r.id,title:r.title,mode:r.mode,startedAt:r.started_at,startedBy:r.started_by}:null;
@@ -21,7 +23,7 @@ export function registerLiveRoutes(app:Express,io:Server,ctx:Context){
  const memberships=new Map<string,Member>();
  function leave(socket:Socket){
   const m=memberships.get(socket.id);if(!m)return;
-  memberships.delete(socket.id);const room=peers.get(m.sessionId);room?.delete(socket.id);
+  recordingPeers.delete(socket.id);memberships.delete(socket.id);const room=peers.get(m.sessionId);room?.delete(socket.id);
   if(!room?.size)peers.delete(m.sessionId);
   else for(const id of room.keys())ns.to(id).emit('peer-left',socket.id);
  }
@@ -64,8 +66,12 @@ export function registerLiveRoutes(app:Express,io:Server,ctx:Context){
     const b=joinSchema.parse(raw),u=await ctx.auth(socket.handshake.headers.cookie);if(!u)throw Error('Login required');
     await ctx.campaign(u,b.campaignId);if((await active(b.campaignId))?.id!==b.sessionId)throw Error('Session ended');
     if(!socket.connected)return;
-    const room=peers.get(b.sessionId)||new Map<string,LivePeer>();if(room.size>=maxPeers)throw Error('Room is full');
+    if((peers.get(b.sessionId)?.size||0)>=maxPeers)throw Error('Room is full');
     const peer:LivePeer={id:socket.id,name:u.name,mode:b.mode};
+    recordingPeers.set(socket.id,{sessionId:b.sessionId,userId:u.id});
+    try{await pool.query("UPDATE session_notes SET recording_id=NULL,recording_owner=NULL,recording_until=NULL WHERE session_id=? AND recording_until>UTC_TIMESTAMP()",[b.sessionId]);}catch(e){recordingPeers.delete(socket.id);throw e;}
+    if(!socket.connected){recordingPeers.delete(socket.id);return;}
+    const room=peers.get(b.sessionId)||new Map<string,LivePeer>();if(room.size>=maxPeers){recordingPeers.delete(socket.id);throw Error('Room is full');}
     const existing=[...room.values()];room.set(socket.id,peer);peers.set(b.sessionId,room);memberships.set(socket.id,{campaignId:b.campaignId,sessionId:b.sessionId,peer});
     reply({peers:existing});for(const p of existing)ns.to(p.id).emit('peer-joined',peer);
    }catch(e){reply({error:e instanceof z.ZodError?'Invalid join':e instanceof Error?e.message:'Could not join'});}finally{joining=false;}

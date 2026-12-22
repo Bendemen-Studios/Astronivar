@@ -6,4 +6,4 @@ export const NOTE_MAX_CHUNK=10000;
 export const NOTE_MAX_DRAFT=10000;
 export const NOTE_MIME=['audio/webm','audio/ogg','audio/mp4','audio/wav','audio/mpeg','audio/flac','audio/aac','audio/m4a'] as const;
 export type NoteChunk={id:string;source:'audio'|'manual';text:string;createdAt:string};
-export type NoteData={enabled:boolean;provider:'ollama'|null;recording:boolean;active:boolean;revision:number;draft:string;chunks:NoteChunk[];reportRevision:number;reportExists:boolean;reportPublished:boolean};
+export type NoteData={expired:boolean;consentGiven:boolean;consentReady:boolean;consentRequired:number;consentGranted:number;enabled:boolean;recordingEnabled:boolean;provider:'ollama'|null;recording:boolean;active:boolean;revision:number;draft:string;chunks:NoteChunk[];reportRevision:number;reportExists:boolean;reportPublished:boolean};

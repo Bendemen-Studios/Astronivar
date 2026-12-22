@@ -1,8 +1,16 @@
-# Astronivar — Campaign Command v0.15.0
+# Astronivar — Campaign Command v0.15.1
 
 Een zelfstandige Nederlandse/Engelse webapp voor een permanente tabletop
 space-opera-campagne, ontworpen voor zelfhosting. Compatibel met elke eigen
 campagnetijdlijn; officiële spelregels blijven extern. Een oorspronkelijk sciencefiction-universum met eigen facties, locaties en catalogus.
+
+## v0.15.1 — Legal, privacy & community safety
+- Play from age 16; purchase subscriptions from age 18 (self-declarations, not identity verification).
+- Each connected participant opts in to recording; the GM separately confirms consent of everyone at the physical table. Joining remains free and refusing recording does not prevent live play. Withdrawal invalidates recording and deletes audio transcripts, draft and marked derived report.
+- Raw audio is not stored by the application; local Ollama processes clips. Notes mask known account names, contact details and common identifiers; the GM must check remaining identifying information. This is redaction, not guaranteed irreversible anonymisation.
+- Notes, consent records and marked note-generated reports expire one year after session start; startup and hourly cleanup. Backups and exported copies need separate deletion/rotation. Previously copied reports without an origin marker require manual review.
+- Configure `LEGAL_SENDMAIL_PATH` and `LEGAL_MAIL_FROM` before live Mollie purchases; refunds and withdrawal review require administrator follow-up.
+- Existing accounts must sign in again to confirm the minimum playing age.
 
 ## v0.15.0 — Galactic Empires / Galactic Industries
 

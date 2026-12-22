@@ -1,7 +1,7 @@
-export const termsVersion='2026-12-22';
-export const legalPaths=['/terms','/privacy','/disclaimer','/imprint','/cookies'] as const;
+export const termsVersion='2026-12-22-v2';
+export const legalPaths=['/terms','/privacy','/disclaimer','/imprint','/cookies','/guidelines','/report'] as const;
 export type LegalPath=typeof legalPaths[number];
-export type PublicLegalConfig={operator:string;representative:string;address:string;kvk:string;vat:string;email:string;phone:string;hosting:string;ga4:string};
+export type PublicLegalConfig={operator:string;representative:string;address:string;kvk:string;vat:string;email:string;phone:string;hosting:string;hostingCountry:string;retention:string;ga4:string};
 export const consentKey='astronivar-cookie-v1';
 export const consentLifetime=180*86400000;
 export function validGa4(value:string){return /^G-[A-Z0-9]{4,20}$/.test(value)?value:'';}

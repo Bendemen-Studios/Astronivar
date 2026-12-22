@@ -1,3 +1,6 @@
+import {enqueueMail,mailReady} from './legal-mail.js';
+import {purchaseSummary} from './legal-rules.js';
+import {termsVersion} from '../shared/legal.js';
 import {randomBytes,randomUUID} from 'node:crypto';
 import type {Express,Request,Response,NextFunction} from 'express';
 import express from 'express';
@@ -57,14 +60,19 @@ async function applyPayment(id:string){
    return;
   }
   const already=await db.query('SELECT payment_id FROM campaign_payments WHERE payment_id=?',[p.id]);if(already.length)return;
+  const [withdrawal]=await db.query('SELECT attempt_id FROM withdrawal_requests WHERE attempt_id=?',[attempt]);
+  const [payer]=await db.query('SELECT email FROM users WHERE id=?',[row.payer_id]);
   const paid=Date.parse(p.paidAt||'');if(!Number.isFinite(paid))throw new AssetError(502,'Invalid payment timestamp');
   const until=addMonthUTC(Math.max(paid,Number(row.paid_until)||0));
-  if(p.id===row.first_payment_id&&!row.subscription_id&&row.state!=='cancelled'){
+  if(!withdrawal&&p.id===row.first_payment_id&&!row.subscription_id&&row.state!=='cancelled'){
    const sub=await mollie('/customers/'+row.customer_id+'/subscriptions','POST',{amount:amount(requireStoredTier(row.tier)),interval:'1 month',startDate:new Date(until).toISOString().slice(0,10),description:'Astronivar - '+TIERS[requireStoredTier(row.tier)].name,webhookUrl:webhook(),metadata:metadata(row)},attempt+'-subscription');
    row.subscription_id=sub.id;
   }
   await db.query('INSERT INTO campaign_payments(payment_id,campaign_id,attempt_id,paid_at,expires_at) VALUES(?,?,?,?,?)',[p.id,cid,attempt,paid,until]);
-  await db.query("UPDATE campaign_billing SET paid_until=?,subscription_id=?,state=IF(state='cancelled','cancelled','active'),checkout_url=NULL WHERE campaign_id=?",[until,row.subscription_id,cid]);
+  await db.query("UPDATE campaign_billing SET paid_until=?,subscription_id=?,state=IF(state='cancelled' OR ?,'cancelled','active'),checkout_url=NULL WHERE campaign_id=?",[withdrawal?0:until,row.subscription_id,!!withdrawal,cid]);
+  await db.query('UPDATE purchase_contracts SET paid_ms=COALESCE(paid_ms,?) WHERE attempt_id=?',[paid,attempt]);
+  const [contract]=await db.query('SELECT terms_text FROM purchase_contracts WHERE attempt_id=?',[attempt]);
+  if(payer?.email)await enqueueMail(db,'payment-'+p.id,payer.email,'Astronivar payment confirmation',(contract?.terms_text??purchaseSummary(requireStoredTier(row.tier),origin()))+'\n\nPayment '+p.id+' · '+p.amount.value+' EUR · '+new Date(paid).toISOString()+'\n'+(withdrawal?'Withdrawal received; payment will be reviewed.':'Paid access until '+new Date(until).toISOString()));
  });
 }
 async function cancelBilling(id:string,u:User){
@@ -92,8 +100,21 @@ export function registerCampaignPlans(app:Express,ctx:Ctx){
  const limit=rateLimit({windowMs:60000,limit:15,standardHeaders:true,legacyHeaders:false});
  app.get('/api/billing/mine',route(async(req,res)=>{
   const u=await ctx.requireUser(req);
-  const rows=await pool.query('SELECT b.campaign_id AS campaignId,c.name AS campaignName,b.tier,b.state,b.paid_until AS paidUntil FROM campaign_billing b JOIN campaigns c ON c.id=b.campaign_id WHERE b.payer_id=? ORDER BY c.name',[u.id]);
+  const rows=await pool.query('SELECT b.campaign_id AS campaignId,c.name AS campaignName,b.tier,b.state,b.paid_until AS paidUntil,b.attempt_id AS attemptId,w.status AS withdrawalStatus,w.requested_ms AS withdrawalAt,w.renewal_stopped AS renewalStopped,w.response AS withdrawalResponse,p.terms_text AS termsText FROM campaign_billing b JOIN campaigns c ON c.id=b.campaign_id LEFT JOIN withdrawal_requests w ON w.attempt_id=b.attempt_id LEFT JOIN purchase_contracts p ON p.attempt_id=b.attempt_id WHERE b.payer_id=? ORDER BY c.name',[u.id]);
   res.json(rows.map((r:any)=>({...r,tier:requireStoredTier(r.tier)})));
+ }));
+ app.post('/api/billing/mine/:id/withdraw',limit,route(async(req,res)=>{
+  const u=await ctx.requireUser(req),id=z.string().uuid().parse(req.params.id),b=z.object({confirm:z.literal(true)}).strict().parse(req.body);
+  const result=await transaction(id,async db=>{
+   const [row]=await db.query('SELECT * FROM campaign_billing WHERE campaign_id=? FOR UPDATE',[id]);if(!row||row.payer_id!==u.id)throw new AssetError(403,'Only the payer can withdraw');
+   const [old]=await db.query('SELECT requested_ms,status FROM withdrawal_requests WHERE attempt_id=?',[row.attempt_id]);if(old)return {attemptId:row.attempt_id,requestedAt:Number(old.requested_ms),status:old.status};
+   const now=Date.now();
+   await db.query('INSERT INTO withdrawal_requests(attempt_id,campaign_id,payer_id,requested_ms) VALUES(?,?,?,?)',[row.attempt_id,id,u.id,now]);
+   // Receipt is effective immediately in our system; provider cancellation is retried in the background.
+   await db.query("UPDATE campaign_billing SET state='cancelled',paid_until=0,checkout_url=NULL WHERE campaign_id=?",[id]);
+   await enqueueMail(db,'withdrawal-'+row.attempt_id,u.email,'Astronivar withdrawal received','Your withdrawal was received on '+new Date(now).toISOString()+'. Reference: '+row.attempt_id+'. Renewal will be stopped and any applicable refund reviewed. This acknowledgement does not require approval from Bendemen.');
+   return {attemptId:row.attempt_id,requestedAt:now,status:'received'};
+  });await ctx.notify(id);res.json(result);
  }));
  app.post('/api/billing/mine/:id/cancel',limit,route(async(req,res)=>{
   const u=await ctx.requireUser(req),id=z.string().uuid().parse(req.params.id);await cancelBilling(id,u);await ctx.notify(id);res.json({ok:true});
@@ -141,16 +162,21 @@ export function registerCampaignPlans(app:Express,ctx:Ctx){
   });await ctx.notify(c.id);res.json({ok:true});
  }));
  app.post(path+'/checkout',limit,route(async(req,res)=>{
-  const {u,c}=await guard(req),{tier}=z.object({tier:paidTier,consent:z.literal(true)}).strict().parse(req.body);
+  const {u,c}=await guard(req),{tier}=z.object({tier:paidTier,consent:z.literal(true),termsAccepted:z.literal(true),adultConfirmed:z.literal(true)}).strict().parse(req.body);
   if(!billingEnabled())throw new AssetError(503,'Mollie is not configured');
+  if(providerMode()==='live'&&!mailReady())throw new AssetError(503,'Checkout unavailable until legal email delivery is configured');
   // Persist the attempt before external requests so a retry uses the same idempotency keys.
   await transaction(c.id,async db=>{
    const p=await planState(db,c.id);if(!p.members.some(m=>m.user_id===u.id&&m.role!=='spectator'))throw new AssetError(403,'Campaign participant required');
+   await db.query("UPDATE user_safety SET adult_confirmed_at=COALESCE(adult_confirmed_at,CURRENT_TIMESTAMP) WHERE user_id=?",[u.id]);
    const b=p.billing;
+   if(b){const [w]=await db.query("SELECT attempt_id FROM withdrawal_requests WHERE attempt_id=? AND (status IN ('received','review') OR renewal_stopped=FALSE)",[b.attempt_id]);if(w)throw new AssetError(409,'A withdrawal is under review');}
    if(b?.state==='pending'){if(b.provider_mode!==providerMode()||b.payer_id!==u.id||fromStoredTier(b.tier)!==tier)throw new AssetError(409,'A checkout is already pending');return;}
    if(b&&(Number(b.paid_until)>Date.now()||b.state==='active'))throw new AssetError(409,'Cancel renewal and wait until the paid period ends before changing plans');
    await db.query('DELETE FROM campaign_billing WHERE campaign_id=?',[c.id]);
-   await db.query('INSERT INTO campaign_billing(campaign_id,attempt_id,payer_id,tier,provider_mode) VALUES(?,?,?,?,?)',[c.id,randomUUID(),u.id,toStoredTier(tier),providerMode()]);
+   const attempt=randomUUID();
+   await db.query('INSERT INTO campaign_billing(campaign_id,attempt_id,payer_id,tier,provider_mode) VALUES(?,?,?,?,?)',[c.id,attempt,u.id,toStoredTier(tier),providerMode()]);
+   await db.query('INSERT INTO purchase_contracts(attempt_id,campaign_id,payer_id,tier,price_cents,terms_version,terms_text,accepted_ms) VALUES(?,?,?,?,?,?,?,?)',[attempt,c.id,u.id,tier,TIERS[tier].cents,termsVersion,purchaseSummary(tier,origin()),Date.now()]);
   });
   const result=await transaction(c.id,async db=>{const [b]=await db.query('SELECT * FROM campaign_billing WHERE campaign_id=? FOR UPDATE',[c.id]);if(b?.payer_id!==u.id||b.state!=='pending')throw new AssetError(409,'Checkout changed');return checkout(db,b,u);});
   res.json(result);
@@ -170,4 +196,18 @@ export function registerCampaignPlans(app:Express,ctx:Ctx){
   }
   await ctx.notify(c.id);res.json({ok:true});
  }));
+}
+
+export function startWithdrawalQueue(){
+ let busy=false;const tick=async()=>{if(busy)return;busy=true;try{
+ const rows=await pool.query("SELECT attempt_id,campaign_id FROM withdrawal_requests WHERE renewal_stopped=FALSE ORDER BY requested_ms LIMIT 25");
+ for(const r of rows)try{await transaction(r.campaign_id,async db=>{
+  const [w]=await db.query('SELECT * FROM withdrawal_requests WHERE attempt_id=? FOR UPDATE',[r.attempt_id]);if(!w||w.renewal_stopped)return;
+  const [b]=await db.query('SELECT * FROM campaign_billing WHERE campaign_id=? AND attempt_id=? FOR UPDATE',[r.campaign_id,r.attempt_id]);if(!b)throw Error('Missing billing record; manual review required');
+  if(b.first_payment_id&&!b.subscription_id){if(b.provider_mode!==providerMode())throw Error('Payment provider mismatch');const payment=await mollie('/payments/'+b.first_payment_id);if(!['paid','failed','expired','canceled'].includes(payment.status))return;}
+  if(b.subscription_id){if(b.provider_mode!==providerMode())throw Error('Payment provider mismatch');const path='/customers/'+b.customer_id+'/subscriptions/'+b.subscription_id;const sub=await mollie(path);if(!['canceled','completed'].includes(sub.status))await mollie(path,'DELETE');}
+  await db.query("UPDATE withdrawal_requests SET renewal_stopped=TRUE,status=IF(status='received','review',status) WHERE attempt_id=?",[r.attempt_id]);
+ });}catch(e){console.error('Withdrawal provider cancellation pending',r.attempt_id,e instanceof Error?e.message:'Unknown error');}
+ }catch(e){console.error('Withdrawal queue failed',e);}finally{busy=false;}};
+ void tick();setInterval(()=>void tick(),60000).unref();
 }

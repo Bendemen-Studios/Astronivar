@@ -10,10 +10,11 @@ async function req(path,method='GET',body,cookie){
 }
 assert.equal((await req('/health')).status,200);
 assert.equal((await req('/campaigns')).status,401);
-const a=await req('/auth/login','POST',{email,password});assert.equal(a.status,200);
+assert.equal((await req('/auth/login','POST',{email,password,playAgeConfirmed:false})).status,400);
+const a=await req('/auth/login','POST',{email,password,playAgeConfirmed:true});assert.equal(a.status,200);
 const addr='smoke-'+Date.now()+'@example.com',pw='test-only-password-456';
 assert.equal((await req('/users','POST',{name:'Test player',email:addr,password:pw},a.cookie)).status,201);
-const player=await req('/auth/login','POST',{email:addr,password:pw});assert.equal(player.status,200);
+const player=await req('/auth/login','POST',{email:addr,password:pw,playAgeConfirmed:true});assert.equal(player.status,200);
 const body={name:'Test '+Date.now(),description:'',era:'Test era',galaxyDate:'1',location:'Test world',chapter:'Test',treasury:5000};
 const c=await req('/campaigns','POST',body,a.cookie);assert.equal(c.status,201);const path='/campaigns/'+c.data.id;
 assert.equal((await req(path,'GET',undefined,player.cookie)).status,404);
@@ -265,6 +266,11 @@ assert.equal((await req(cb+'/transactions','POST',{kind:'income',amount:50,note:
 // Private transcript/AI draft without requiring a live Ollama server.
 const noteSession=await req(path+'/live','POST',{title:'Notes test',mode:'table'},a.cookie);assert.equal(noteSession.status,201);
 const np=path+'/notes/'+noteSession.data.id;
+assert.equal((await req(np,'GET',undefined,a.cookie)).data.consentReady,false);
+assert.equal((await req(np+'/consent','POST',{granted:true},a.cookie)).status,200);
+assert.equal((await req(np,'GET',undefined,a.cookie)).data.consentReady,true);
+assert.equal((await req(np+'/consent','POST',{granted:false},a.cookie)).status,200);
+assert.equal((await req(np,'GET',undefined,a.cookie)).data.consentReady,false);
 assert.equal((await req(np+'/chunks','POST',{id:randomUUID(),text:'Not allowed'},player.cookie)).status,403);
 const chunk={id:randomUUID(),text:'SECRET transcription'};
 assert.equal((await req(np+'/chunks','POST',chunk,a.cookie)).status,201);
@@ -288,13 +294,13 @@ assert.equal((await req(autoPath,'POST',{action:'start',hours:1,ai:true},a.cooki
 assert.equal((await req(path+'/player-mode','PUT',{enabled:true},a.cookie)).status,403);
 const invite=await req(path+'/plan/invite','POST',undefined,a.cookie);assert.equal(invite.status,200);
 const addr2='smoke-join-'+Date.now()+'@example.com';
-assert.equal((await req('/auth/register','POST',{name:'Free join',email:addr2,password:pw,termsAccepted:true})).status,201);
-const player2=await req('/auth/login','POST',{email:addr2,password:pw});
+assert.equal((await req('/auth/register','POST',{name:'Free join',email:addr2,password:pw,termsAccepted:true,playAgeConfirmed:true})).status,201);
+const player2=await req('/auth/login','POST',{email:addr2,password:pw,playAgeConfirmed:true});
 assert.equal((await req('/campaigns/join','POST',{code:invite.data.code},player2.cookie)).status,200);
 assert.equal((await req(path+'/plan','GET',undefined,a.cookie)).data.players,2);
 const addr3='smoke-full-'+Date.now()+'@example.com';
-assert.equal((await req('/auth/register','POST',{name:'Full join',email:addr3,password:pw,termsAccepted:true})).status,201);
-const player3=await req('/auth/login','POST',{email:addr3,password:pw});
+assert.equal((await req('/auth/register','POST',{name:'Full join',email:addr3,password:pw,termsAccepted:true,playAgeConfirmed:true})).status,201);
+const player3=await req('/auth/login','POST',{email:addr3,password:pw,playAgeConfirmed:true});
 assert.equal((await req('/campaigns/join','POST',{code:invite.data.code},player3.cookie)).status,409);
 const legacy=await req(path+'/legacy','GET',undefined,player.cookie);assert.equal(legacy.status,200);
 const l=legacy.data.characters.find(ch=>ch.id===pc.data.id);

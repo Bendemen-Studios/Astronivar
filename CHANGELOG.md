@@ -1,4 +1,11 @@
 # Changelog
+## 0.15.1 — Legal, privacy & community safety
+- Free play 16+, subscription purchase 18+ with separate age declarations.
+- Per-session opt-in and withdrawal for voice note taking; connected participants must all consent, physical table consent confirmed by GM.
+- Redaction of note text and automated one-year deletion of note data and marked derived reports; no raw audio storage.
+- Privacy requests, account export, safety reports and appeals, legal mail outbox, purchase contract and withdrawal records.
+- Additive migrations 021–022. Existing users must sign in and confirm play age.
+
 ## 0.15.0 — Galactic Empires / Galactic Industries
 - Six industrial facilities on existing map locations, resource extraction, refining, manufacturing and services.
 - Daily manual or background production, capped automatic market sales, competition-driven prices and deterministic supply contracts.

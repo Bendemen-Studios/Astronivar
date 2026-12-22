@@ -13,9 +13,9 @@ try{
  const existing=await pool.query('SELECT event_key FROM community_events WHERE event_key=?',[key]);assert.equal(existing.length,0);
  await pool.query('INSERT INTO community_events(event_key,starts_ms,ends_ms,payload) VALUES(?,?,?,?)',[key,now+60000,now+3600000,JSON.stringify(state)]);created=true;
  const email='event-'+randomUUID()+'@example.com',password='test-only-password-456';
- assert.equal((await req('/auth/register','POST',{name:'Integration user',email,password,termsAccepted:true})).status,201);
+ assert.equal((await req('/auth/register','POST',{name:'Integration user',email,password,termsAccepted:true,playAgeConfirmed:true})).status,201);
  assert.equal((await req('/auth/register','POST',{name:'No consent',email:'no-'+randomUUID()+'@example.com',password})).status,400);
- const user=await req('/auth/login','POST',{email,password});assert.equal(user.status,200);
+ const user=await req('/auth/login','POST',{email,password,playAgeConfirmed:true});assert.equal(user.status,200);
  assert.equal((await req('/campaigns','GET',undefined,user.cookie)).data.length,0);
  const base='/community-event',join={key,name:'Temporary pilot',role:'Engineer'},action={key,day:1,choice:0,note:'Repairing the relay.'};
  assert.equal((await req(base+'/action','POST',action,user.cookie)).status,409);
@@ -31,8 +31,8 @@ try{
  assert.equal((await req(base+'?key='+key,'GET',undefined,user.cookie)).data.event.legacy.id,pc.data.id);
  assert.equal((await req(campaignPath+'/legacy','GET',undefined,user.cookie)).data.eventLinks[0].eventKey,key);
  const otherEmail='other-event-'+randomUUID()+'@example.com';
- assert.equal((await req('/auth/register','POST',{name:'Other player',email:otherEmail,password,termsAccepted:true})).status,201);
- const other=await req('/auth/login','POST',{email:otherEmail,password});assert.equal(other.status,200);
+ assert.equal((await req('/auth/register','POST',{name:'Other player',email:otherEmail,password,termsAccepted:true,playAgeConfirmed:true})).status,201);
+ const other=await req('/auth/login','POST',{email:otherEmail,password,playAgeConfirmed:true});assert.equal(other.status,200);
  assert.equal((await req(base+'?key='+key,'GET',undefined,other.cookie)).data.event.legacy,null);
  assert.equal((await req(base+'/join','POST',{...join,name:'Other pilot'},other.cookie)).status,201);
  assert.equal((await req(base+'/legacy','PUT',{key,characterId:pc.data.id,relationship:'family'},other.cookie)).status,403);
