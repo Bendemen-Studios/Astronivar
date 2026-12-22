@@ -1,4 +1,8 @@
 # Changelog
+## 0.15.3 — JSX runtime hotfix
+- Fix `React is not defined` in the production bundle by explicitly selecting the automatic JSX runtime in Vite.
+- Verify the production bundle does not emit bare classic JSX React references.
+
 ## 0.15.2 — Navigation resilience
 - Recover from module render errors without losing the sidebar; add per-page retry and overview navigation.
 - Guard missing navigation labels and malformed responses; prevent stale HTML and missing asset fallback.

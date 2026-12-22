@@ -1,8 +1,11 @@
-# Astronivar — Campaign Command v0.15.2
+# Astronivar — Campaign Command v0.15.3
 
 Een zelfstandige Nederlandse/Engelse webapp voor een permanente tabletop
 space-opera-campagne, ontworpen voor zelfhosting. Compatibel met elke eigen
 campagnetijdlijn; officiële spelregels blijven extern. Een oorspronkelijk sciencefiction-universum met eigen facties, locaties en catalogus.
+
+## v0.15.3 — JSX runtime hotfix
+- Configure Vite to use the automatic React JSX runtime, matching the TypeScript configuration. Fixes the production browser error `React is not defined` on module navigation.
 
 ## v0.15.2 — Navigation resilience
 - Isolate rendering failures within each page and the persistent live room; retain navigation with localized retry and recovery.
