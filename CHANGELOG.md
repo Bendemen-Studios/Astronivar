@@ -1,4 +1,11 @@
 # Changelog
+## 0.17.0 — GM Toolkit & Custom House Rules
+- Add public custom rules, difficulty presets, optional natural 1/20 outcomes, and GM-only session planning/checklist.
+- Apply house rules server-side in d20 and skill checks and public AI GM context.
+- Restore monthly campaign subscription tiers, free joining, seat limits and paid AI access.
+- Require fresh renewal consent for new subscriptions; preserve legacy cancellation queue, donations and IP licenses.
+- Additive migrations 027 and 028; live checkout explicitly enabled by the operator.
+
 ## 0.16.0 — Universe Builder
 - Create independent Core campaigns or retain the Nexus setting.
 - GM-editable world guide with revision checks, custom factions and neutral starter atlas/catalog.

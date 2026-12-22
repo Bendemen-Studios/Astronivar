@@ -1,8 +1,15 @@
-# Astronivar — Campaign Command v0.16.0
+# Astronivar — Campaign Command v0.17.0
 
 Een zelfstandige Nederlandse/Engelse webapp voor een permanente tabletop
 space-opera-campagne, ontworpen voor zelfhosting. Compatibel met elke eigen
 campagnetijdlijn; officiële spelregels blijven extern. Een oorspronkelijk sciencefiction-universum met eigen facties, locaties en catalogus.
+
+## v0.17.0 — GM Toolkit & Custom House Rules
+Campaign management now includes public house rules, editable difficulty presets (1–40), optional natural 1/20 outcomes, and GM-only session agenda, private preparation notes and checklist. Rules are applied by the server to freeform d20 and character skill checks, including physical rolls. Fixed combat, economy and progression mechanics are unchanged. Only public rules enter the AI GM context; editing is revision-checked and requires GM privileges.
+
+Monthly campaign subscriptions are restored separately from donations and Core licensing. Free: 2 players; Adventure (EUR 3.50/month): 4; Voyager (EUR 7.50): 8 + optional AI; Navigator (EUR 12.50): 12 + optional AI; Constellation (EUR 20): 18 + optional AI. One GM per campaign, VAT included, joining remains free. Existing over-cap players keep their data but may become spectators; automatic mode pauses when no qualifying paid tier is active. The owner can select manual mode. Previously cancelled subscriptions will never renew automatically; new consent and checkout are required. Existing paid entitlement lasts through its verified expiry.
+
+Migration 027 disables renewal authorization for historical attempts; migration 028 creates the toolkit table. Enable new checkout explicitly with `MOLLIE_ENABLE_CAMPAIGN_SUBSCRIPTIONS=true` in .env. Live checkout also needs `MOLLIE_ENABLE_LIVE=true`, a live Mollie profile with recurring payments, public HTTPS APP_ORIGIN, and the legal mail relay (`LEGAL_MAIL_FROM`, `LEGAL_SENDMAIL_PATH`). Use a separate staging database with a test key and `MOLLIE_ALLOW_TEST=true` first. Test first/renewal payments, cancellations, refund and withdrawal before accepting live payments. The legacy shutdown queue still processes previous cancellations independently; never switch provider mode on a production database. The encrypted PDF procedure is unchanged.
 
 ## v0.16.0 — Universe Builder
 Choose Astronivar Nexus or Astronivar Core when creating a campaign. Core campaigns define their own name, premise, technology and tone, begin with no seeded factions, use neutral starter locations and catalog templates, and provide custom public lore to the AI GM. GMs can revise the setting with conflict detection; players read it. Setting kind is fixed to prevent accidental continuity changes. The existing faction, atlas, NPC and story editors remain campaign-local.
@@ -29,7 +36,7 @@ Astronivar Core is the original d20 rules layer; Astronivar Nexus is Bendemen's 
 
 **Before going live:** review license terms and ownership of downloadable materials, arrange VAT invoices (payment confirmations are not invoices), confirm Mollie recurring payment approval, and configure the existing legal mail relay. Test with MOLLIE_API_KEY=test_... and MOLLIE_ALLOW_TEST=true first. After validating first payment, recurring subscription, cancellation, refund, and renewal in the sandbox, set MOLLIE_ENABLE_IP_LICENSES=true alongside MOLLIE_ENABLE_LIVE=true and the live key. The extra IP-license switch does not enable paid gameplay. Keep the matching key configured to process cancellations and webhooks, even if sales are disabled. The webhook is /api/licenses/webhook. Monitor logs and Mollie dashboard for failed reconciliation. License migration 024 is additive. Business invoices must be issued through your accounting system; payment confirmations and renewal reminders use the legal mail outbox.
 
-## v0.15.4 — Free play & optional donations
+## v0.15.4 — Free play & optional donations (historical; superseded by v0.17.0)
 All game features are free with no subscription-based player cap. Manual mode still requires one GM and the voice room retains its technical connection limit. No new subscription checkout or recurring subscriptions are created.
 
 Existing subscriptions are queued for cancellation through Mollie after upgrade. Keep the matching original Mollie API key and HTTPS APP_ORIGIN configured until **Accounts → Donations & legacy subscriptions** reports zero pending cancellations; verify in Mollie Dashboard too. The worker retries failed cancellations, and logs their reference. Old payment links may still settle a one-off first payment, but no new renewal is created. Review already charged payments/refunds manually; historical payment records remain.
@@ -324,7 +331,7 @@ active same-owner heir. No forced births or deaths.
 ### Mollie monthly billing
 
 Configure a separate staging instance with HTTPS, a test key from Mollie,
-and MOLLIE_ALLOW_TEST=true. Set APP_ORIGIN to your public HTTPS origin.
+and MOLLIE_ALLOW_TEST=true plus MOLLIE_ENABLE_CAMPAIGN_SUBSCRIPTIONS=true. Set APP_ORIGIN to your public HTTPS origin.
 The app creates a customer and a first payment on Mollie's hosted checkout;
 after the verified paid webhook it creates a monthly subscription. The
 webhook is POST /api/billing/mollie/webhook (public HTTPS, form body id).

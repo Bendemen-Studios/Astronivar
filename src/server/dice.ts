@@ -34,7 +34,7 @@ export function recordNumeric(expression:string,values:readonly number[]):DiceRe
 }
 
 // Ability checks use exactly one positive d20 plus an optional flat modifier.
-export function d20Check(result:DiceResult,dc:number){
+export function d20Check(result:DiceResult,dc:number,naturalOutcomes=false){
  if(!Number.isInteger(dc)||dc<1||dc>40||result.groups.length!==1||result.groups[0].sides!==20||result.groups[0].sign!==1||result.groups[0].values.length!==1)throw new DiceError('A difficulty check requires one d20 plus a modifier');
- return {difficulty:dc,passed:result.total>=dc};
+ const face=result.groups[0].values[0];return {difficulty:dc,passed:naturalOutcomes&&face===20?true:naturalOutcomes&&face===1?false:result.total>=dc};
 }

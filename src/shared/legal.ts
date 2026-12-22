@@ -1,4 +1,4 @@
-export const termsVersion='2026-12-22-v3';
+export const termsVersion='2026-12-22-v4';
 export const legalPaths=['/terms','/privacy','/disclaimer','/imprint','/cookies','/guidelines','/report'] as const;
 export type LegalPath=typeof legalPaths[number];
 export type PublicLegalConfig={operator:string;representative:string;address:string;kvk:string;vat:string;email:string;phone:string;hosting:string;hostingCountry:string;retention:string;ga4:string};

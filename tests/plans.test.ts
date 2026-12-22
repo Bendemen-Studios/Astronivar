@@ -14,11 +14,13 @@ test('verify paid amount, identity and provider mode rather than redirect',()=>{
 
 test('billing storage identifiers map without changing prices or rejecting existing subscriptions',()=>{for(const t of ['adventure','voyager','navigator','constellation'] as const)assert.equal(fromStoredTier(toStoredTier(t)),t);assert.equal(fromStoredTier('unknown'),null);assert.equal(fromStoredTier(null),null);});
 
-import {campaignAccessTier} from '../src/server/plan-rules.js';
-test('all campaigns have unlimited free access to automatic mode while retaining GM rules',()=>{
- const tier=campaignAccessTier(),rows=[gm,...Array.from({length:50},(_,i)=>player(i))];
- assert.equal(tier,'open');assert.ok(fits(tier,rows,'manual'));assert.ok(automaticAllowed(tier,'automatic',rows));
- assert.doesNotThrow(()=>checkSeatChange(tier,'manual',rows,[...rows,player(100)]));
- assert.throws(()=>checkSeatChange(tier,'manual',rows,rows.slice(1)));
- assert.throws(()=>checkSeatChange(tier,'manual',rows,[...rows,{user_id:'g2',role:'assistant_gm'}]));
+import {campaignAccessTier,mayCreateRenewal} from '../src/server/plan-rules.js';
+test('restored caps and verified paid periods apply; no renewal of legacy attempts',()=>{
+ assert.equal(campaignAccessTier(),'free');
+ assert.equal(campaignAccessTier({tier:toStoredTier('voyager'),paid_until:200},100),'voyager');
+ assert.equal(campaignAccessTier({tier:toStoredTier('voyager'),paid_until:200},200),'free');
+ const row={state:'pending',first_payment_id:'tr_a',subscription_id:null,renewal_allowed:1};
+ assert.ok(mayCreateRenewal(row,'tr_a',false));
+ for(const b of [{...row,renewal_allowed:0},{...row,state:'cancelled'},{...row,subscription_id:'sub_a'}])assert.equal(mayCreateRenewal(b,'tr_a',false),false);
+ assert.equal(mayCreateRenewal(row,'tr_b',false),false);assert.equal(mayCreateRenewal(row,'tr_a',true),false);
 });

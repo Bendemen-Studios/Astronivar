@@ -12,7 +12,7 @@ export function startSubscriptionShutdown(){
     try{
      await stopLegacyRenewal(row,providerMode(),mollie);
      const db=await pool.getConnection();
-     try{await db.beginTransaction();await db.query("UPDATE campaign_billing SET state='cancelled',checkout_url=NULL WHERE attempt_id=?",[row.attempt_id]);await db.query('UPDATE subscription_shutdown SET completed_ms=? WHERE attempt_id=?',[Date.now(),row.attempt_id]);await db.commit();}catch(e){await db.rollback();throw e;}finally{db.release();}
+     try{await db.beginTransaction();await db.query("UPDATE campaign_billing SET state='cancelled',checkout_url=NULL,renewal_allowed=FALSE WHERE attempt_id=? AND renewal_allowed=FALSE",[row.attempt_id]);await db.query('UPDATE subscription_shutdown SET completed_ms=? WHERE attempt_id=?',[Date.now(),row.attempt_id]);await db.commit();}catch(e){await db.rollback();throw e;}finally{db.release();}
      console.log('Legacy subscription renewal stopped:',row.attempt_id);
     }catch(e){
      await pool.query('UPDATE subscription_shutdown SET attempts=attempts+1,next_ms=? WHERE attempt_id=?',[Date.now()+Math.min(3600000,60000*2**Math.min(Number(row.attempts),6)),row.attempt_id]);

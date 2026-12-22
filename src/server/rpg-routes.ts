@@ -1,3 +1,5 @@
+import {readHouseRules} from './toolkit.js';
+import {presetSchema} from './toolkit-rules.js';
 import type {Express,Request,Response,NextFunction} from 'express';
 import {randomUUID} from 'node:crypto';
 import rateLimit from 'express-rate-limit';
@@ -78,7 +80,7 @@ export function registerRpgRoutes(app:Express,ctx:Context){
   });
   const ch=await one(c,id);await ctx.notify(c.id,true,owner);res.json(ch);
  }));
- const commonRoll=z.object({note:z.string().trim().max(200).default(''),visibility:z.enum(['public','gm']).default('public'),characterId:z.string().uuid().nullable().default(null),difficulty:z.number().int().min(1).max(40).optional(),skill:z.enum(skillNames as [Skill,...Skill[]]).optional()});
+ const commonRoll=z.object({note:z.string().trim().max(200).default(''),visibility:z.enum(['public','gm']).default('public'),characterId:z.string().uuid().nullable().default(null),difficulty:z.number().int().min(1).max(40).optional(),preset:presetSchema.optional(),skill:z.enum(skillNames as [Skill,...Skill[]]).optional()});
  const numericFormula=z.string().trim().min(1).max(120);
  const rollSchema=z.union([
   commonRoll.extend({kind:z.literal('numeric'),source:z.literal('manual'),formula:numericFormula,values:z.array(z.number().int().min(1).max(100)).min(1).max(50)}).strict(),
@@ -97,11 +99,11 @@ export function registerRpgRoutes(app:Express,ctx:Context){
  const limiter=rateLimit({windowMs:60000,limit:120,standardHeaders:true,legacyHeaders:false,handler:(_req,res)=>{res.status(429).json({error:'Too many rolls; retry shortly'});}});
  app.post(path+'/rolls',limiter,route(async(req,res)=>{
   const {u,c}=await guard(req);if(!canPlay(c.role))ctx.fail(403,'Insufficient permissions');
-  const b=rollSchema.parse(req.body);let ch:Character|null=null;
+  const b=rollSchema.parse(req.body),rules=await readHouseRules(c.id);if(b.preset&&b.difficulty!==undefined)ctx.fail(400,'Choose either a preset or a custom difficulty');const difficulty=b.preset?rules[b.preset]:b.difficulty;let ch:Character|null=null;
   if(b.characterId){ch=await one(c,b.characterId);if(!canEditCharacter(c.role,u.id,ch.ownerId,ch.status)||ch.status!=='active')ctx.fail(403,'Character unavailable');}
   let formula=b.formula;
-  if(b.skill){if(!ch?.sheet.progression||b.difficulty===undefined)ctx.fail(400,'Skill checks require a progression character and difficulty');if(ch!.sheet.health<=0)ctx.fail(409,'Recover before attempting a skill check');formula=skillFormula(ch!.sheet.progression!,b.skill);}
-  let result:NumericResult;try{result={kind:'numeric',...(b.source==='manual'?recordNumeric(formula,b.values):rollDice(formula))};if(b.difficulty!==undefined)Object.assign(result,d20Check(result,b.difficulty));}catch(e){if(e instanceof DiceError)ctx.fail(400,e.message);throw e;}
+  if(b.skill){if(!ch?.sheet.progression||difficulty===undefined)ctx.fail(400,'Skill checks require a progression character and difficulty');if(ch!.sheet.health<=0)ctx.fail(409,'Recover before attempting a skill check');formula=skillFormula(ch!.sheet.progression!,b.skill);}
+  let result:NumericResult;try{result={kind:'numeric',...(b.source==='manual'?recordNumeric(formula,b.values):rollDice(formula))};if(difficulty!==undefined)Object.assign(result,d20Check(result,difficulty,rules.naturalOutcomes));}catch(e){if(e instanceof DiceError)ctx.fail(400,e.message);throw e;}
   const source:RollSource=b.source==='manual'?'manual':'digital';
   const total=result.total;
   const insert=await query('INSERT INTO dice_rolls(campaign_id,actor_id,character_id,character_name,formula,result,total,note,visibility) VALUES (?,?,?,?,?,?,?,?,?)',[c.id,u.id,ch?.id??null,ch?.name??null,formula,JSON.stringify({...result,source}),total,b.skill?('Skill: '+b.skill+' · '+b.note).slice(0,200):b.note,b.visibility]);

@@ -15,10 +15,10 @@ test('donation status is verified against the authoritative amount, mode, refere
  assert.equal(donationStatus({...payment,amountRefunded:{value:'2.00'}},row),'partially_refunded');
  assert.equal(donationStatus({...payment,amountChargedBack:{value:'5.00'}},row),'charged_back');
 });
-test('subscription deactivation preserves historical IDs, blocks checkout and never creates new subscriptions',()=>{
+test('historical subscription shutdown is preserved while fresh checkout requires new consent',()=>{
  const sql=readFileSync('migrations/023_free_play_donations.sql','utf8'),routes=readFileSync('src/server/campaign-plans.ts','utf8');
  assert.match(sql,/CREATE TABLE IF NOT EXISTS subscription_shutdown/);assert.match(sql,/INSERT IGNORE INTO subscription_shutdown/);assert.doesNotMatch(sql,/DELETE FROM campaign_/i);
- assert.match(routes,/AssetError\(410,'Campaign subscriptions are discontinued/);assert.doesNotMatch(routes,/subscriptions','POST'/);
+ assert.match(routes,/MOLLIE_ENABLE_CAMPAIGN_SUBSCRIPTIONS/);assert.match(routes,/mayCreateRenewal\(row,p.id,!!withdrawal\)/);assert.match(routes,/Previous subscription cancellation is still pending/);assert.match(readFileSync('migrations/027_campaign_subscription_restore.sql','utf8'),/renewal_allowed BOOLEAN NOT NULL DEFAULT FALSE/);
 });
 
 import {stopLegacyRenewal} from '../src/server/subscription-cancel-rules.js';
