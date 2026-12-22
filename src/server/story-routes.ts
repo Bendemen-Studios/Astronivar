@@ -8,7 +8,7 @@ import {z} from 'zod';
 import {pool} from './db.js';
 import {projectWorld} from './world-rules.js';
 import type {WorldState} from '../shared/world.js';
-import {catalog,type CatalogEntry} from '../shared/catalog.js';
+import {settingCatalog,type CatalogEntry} from '../shared/catalog.js';
 import {canManage,canPlay,type Campaign,type User,type RollRecord,type NumericResult,type NarrativeResult,type RollSource} from '../shared/model.js';
 import type {StoryEntry,StoryKind,StoryDraft,BattleState,Encounter,SessionReport} from '../shared/story.js';
 import {storyKind,storySchema,revision,reportSchema,encounterSchema,battleAction,attackResult,freeCell,inGrid,sameCell,moveDistance,advanceTurn,projectEncounter,publicStory,importSchema,catalogKey} from './story-rules.js';
@@ -19,7 +19,7 @@ const json=<T>(v:unknown):T=>typeof v==='string'?JSON.parse(v):v as T;
 const storyRow=(r:any):StoryEntry=>({...json<StoryDraft>(r.data),id:r.id,kind:r.kind,visible:!!r.visible,revision:Number(r.revision),updatedAt:r.updated_at});
 const battleRow=(r:any):Encounter=>({...json<BattleState>(r.state),id:r.id,revision:Number(r.revision),startedAt:r.started_at});
 const catalogRow=(r:any):CatalogEntry=>({id:r.id,kind:r.kind,name:r.name,category:r.category,model:r.model,source:r.source});
-const bundledKeys=new Set(catalog.map(catalogKey));
+
 async function getStories(campaignId:string,kind:StoryKind,gm:boolean){return (await query('SELECT * FROM story_entries WHERE campaign_id=? AND kind=? AND (visible=TRUE OR ?=TRUE) ORDER BY updated_at DESC,id',[campaignId,kind,gm])).map(storyRow).map((e:StoryEntry)=>gm?e:publicStory(e));}
 async function activeBattle(campaignId:string):Promise<Encounter|null>{const rows=await query('SELECT * FROM encounters WHERE active_campaign=?',[campaignId]);return rows.length?battleRow(rows[0]):null;}
 function rollRow(r:any):RollRecord{
@@ -163,7 +163,7 @@ export function registerStoryRoutes(app:Express,ctx:Context){
  app.post(path+'/catalog/import',route(async(req,res)=>{
   const {c,u,gm}=await guard(req);requireGm(gm);const b=importSchema.parse(req.body);
   const result=await tx(c.id,async conn=>{
-   const all=await conn.query('SELECT identity_key FROM campaign_catalog WHERE campaign_id=?',[c.id]);const keys=new Set<string>(all.map((r:any)=>r.identity_key));let added=0,skipped=0;
+   const bundledKeys=new Set(settingCatalog(c.universeKind).map(catalogKey));const all=await conn.query('SELECT identity_key FROM campaign_catalog WHERE campaign_id=?',[c.id]);const keys=new Set<string>(all.map((r:any)=>r.identity_key));let added=0,skipped=0;
    for(const e of b.entries){const key=catalogKey(e);if(keys.has(key)||bundledKeys.has(key)){skipped++;continue;}if(keys.size>=5000)ctx.fail(400,'Campaign catalog limit reached');
     await conn.query('INSERT INTO campaign_catalog(id,campaign_id,kind,name,category,model,source,identity_key) VALUES(?,?,?,?,?,?,?,?)',[randomUUID(),c.id,e.kind,e.name,e.category,e.model,e.source,key]);keys.add(key);added++;}
    if(added)await log(conn,c,u,'Catalog imported: '+added+' entries');return {added,skipped};

@@ -1,4 +1,10 @@
 # Changelog
+## 0.16.0 — Universe Builder
+- Create independent Core campaigns or retain the Nexus setting.
+- GM-editable world guide with revision checks, custom factions and neutral starter atlas/catalog.
+- Context-aware AI GM, neutral story and ship encounters, and separated multiplayer continuities.
+- Additive MariaDB migration; existing campaigns remain Nexus and their data is preserved.
+
 ## 0.15.8 — Encrypted rulebook release updates
 - Publish encrypted English and Dutch rulebooks with a public encryption key only.
 - VPS setup/update scripts verify and decrypt releases using the separately installed private key.

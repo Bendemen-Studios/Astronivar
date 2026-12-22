@@ -1,3 +1,4 @@
+import {shareSetting,settingKind} from './universe-builder-rules.js';
 import {check,expeditionAvailable,contributeExpedition,DAY} from './ship-operations-rules.js';
 import type {Expedition,ExpeditionView} from '../shared/ship-operations.js';
 import type {Sheet} from '../shared/model.js';
@@ -21,7 +22,7 @@ const need=(ok:unknown,message='Insufficient permissions',status=403)=>{if(!ok)t
 const query=(sql:string,args:unknown[]=[])=>pool.query(sql,args);
 const asTimeline=(r:any):Timeline=>({continuity:r.continuity,era:r.era,date:r.galaxy_date,location:r.location});
 const publicProfile=(r:any):Profile=>({enabled:!!r?.enabled,alias:r?.alias||'',continuity:r?.continuity||''});
-async function profile(db:DB,id:string){const [r]=await db.query('SELECT c.id,c.name,c.created_by,c.era,c.galaxy_date,c.location,p.enabled,p.alias,p.continuity FROM campaigns c LEFT JOIN multiplayer_profiles p ON p.campaign_id=c.id WHERE c.id=?',[id]);return r;}
+async function profile(db:DB,id:string){const [r]=await db.query('SELECT c.id,c.name,c.created_by,c.era,c.galaxy_date,c.location,c.universe_kind,p.enabled,p.alias,p.continuity FROM campaigns c LEFT JOIN multiplayer_profiles p ON p.campaign_id=c.id WHERE c.id=?',[id]);return r;}
 async function member(db:DB,id:string,u:User){const [m]=await db.query('SELECT role FROM campaign_members WHERE campaign_id=? AND user_id=?',[id,u.id]);need(m,'Campaign membership required');return m;}
 async function activeSeat(db:DB,id:string,u:User,manage=false){
  const m=await member(db,id,u),p=await profile(db,id),plan=await planState(db,id);
@@ -64,14 +65,14 @@ async function linkById(db:DB,id:string,cid:string){const [r]=await db.query('SE
 export function registerMultiplayer(app:Express,ctx:Ctx){
  const base='/api/campaigns/:id/multiplayer',guard=async(req:Request)=>{const u=await ctx.requireUser(req);const c=await ctx.campaign(u,uuid.parse(req.params.id));await member(pool,c.id,u);return {u,c};};
  app.get(base+'/global',route(async(req,res)=>{
-  const {u,c}=await guard(req),m=await currentGlobalMission(),p=await profile(pool,c.id),plan=await planState(pool,c.id);
+  const {u,c}=await guard(req);need(c.universeKind!=='custom','Global Missions belong to the Nexus setting');const m=await currentGlobalMission(),p=await profile(pool,c.id),plan=await planState(pool,c.id);
   const completed=await query('SELECT objective_no FROM global_completions WHERE campaign_id=? AND week_key=? ORDER BY objective_no',[c.id,m.key]);
   const actions=await query('SELECT objective_no,character_name,action_text,created_ms,user_id FROM global_actions WHERE campaign_id=? AND week_key=? ORDER BY created_ms DESC',[c.id,m.key]);
   const leaders=await leaderboard(c.id,m.key),allTime=await leaderboard(c.id,null);
   res.json({mission:m,enabled:!!p.enabled,automatic:plan.automatic,completed:completed.map((r:any)=>Number(r.objective_no)),actions:actions.map((r:any)=>({objective:Number(r.objective_no),characterName:r.character_name,action:r.action_text,at:Number(r.created_ms),mine:r.user_id===u.id})),leaders,allTime});
  }));
  app.post(base+'/global/action',route(async(req,res)=>{
-  const {u,c}=await guard(req),b=z.object({week:z.string().regex(/^\d{4}-\d{2}-\d{2}$/),objective:z.number().int().min(0).max(2),characterId:uuid,action:text(1000)}).strict().parse(req.body);
+  const {u,c}=await guard(req);need(c.universeKind!=='custom','Global Missions belong to the Nexus setting');const b=z.object({week:z.string().regex(/^\d{4}-\d{2}-\d{2}$/),objective:z.number().int().min(0).max(2),characterId:uuid,action:text(1000)}).strict().parse(req.body);
   need(canPlay(c.role));const m=await currentGlobalMission();need(m.key===b.week,'The weekly mission has changed',409);
   await transaction(c.id,async db=>{
    const p=await profile(db,c.id);need(p.enabled,'Enable multiplayer first');
@@ -90,7 +91,7 @@ export function registerMultiplayer(app:Express,ctx:Ctx){
   });await ctx.notify(c.id);res.json({ok:true});
  }));
  app.post(base+'/global/approve',route(async(req,res)=>{
-  const {u,c}=await guard(req),b=z.object({week:z.string().regex(/^\d{4}-\d{2}-\d{2}$/),objective:z.number().int().min(0).max(2)}).strict().parse(req.body);
+  const {u,c}=await guard(req);need(c.universeKind!=='custom','Global Missions belong to the Nexus setting');const b=z.object({week:z.string().regex(/^\d{4}-\d{2}-\d{2}$/),objective:z.number().int().min(0).max(2)}).strict().parse(req.body);
   need(canManage(c.role));const m=await currentGlobalMission();need(m.key===b.week,'The weekly mission has changed',409);
   await transaction(c.id,async db=>{
    const p=await profile(db,c.id),plan=await planState(db,c.id);need(p.enabled,'Enable multiplayer first');need(!plan.automatic,'Automatic campaigns complete objectives through player contributions');
@@ -101,8 +102,8 @@ export function registerMultiplayer(app:Express,ctx:Ctx){
  }));
  app.get(base+'/directory',route(async(req,res)=>{
   const {u,c}=await guard(req),p=await profile(pool,c.id),m=await member(pool,c.id,u),manage=(p.created_by===u.id&&['gm','assistant_gm'].includes(m.role))||canManage(c.role);
-  const list=p.enabled?await query('SELECT c.id,c.era,c.galaxy_date,c.location,p.alias,p.continuity FROM campaigns c JOIN multiplayer_profiles p ON p.campaign_id=c.id AND p.enabled=TRUE WHERE c.id<>? ORDER BY p.alias LIMIT 250',[c.id]):[];
-  const own=asTimeline(p),directory=list.map((r:any)=>({id:r.id,alias:r.alias,continuity:r.continuity,era:r.era,date:r.galaxy_date,location:r.location,timelineMatch:timelineMatch(own,asTimeline(r)),locationMatch:locationMatch(own,asTimeline(r)),suggestion:'Meet & Play is now an independent monthly community event.'})).sort((a:any,b:any)=>Number(b.timelineMatch)-Number(a.timelineMatch)||Number(b.locationMatch)-Number(a.locationMatch)||a.alias.localeCompare(b.alias));
+  const list=p.enabled?await query('SELECT c.id,c.era,c.galaxy_date,c.location,p.alias,p.continuity FROM campaigns c JOIN multiplayer_profiles p ON p.campaign_id=c.id AND p.enabled=TRUE WHERE c.id<>? AND c.universe_kind=? ORDER BY p.alias LIMIT 250',[c.id,settingKind(c.universeKind)]):[];
+  const own=asTimeline(p),directory=list.filter((r:any)=>c.universeKind!=='custom'||sameContinuity(own,asTimeline(r))).map((r:any)=>({id:r.id,alias:r.alias,continuity:r.continuity,era:r.era,date:r.galaxy_date,location:r.location,timelineMatch:timelineMatch(own,asTimeline(r)),locationMatch:locationMatch(own,asTimeline(r)),suggestion:'Meet & Play is now an independent monthly community event.'})).sort((a:any,b:any)=>Number(b.timelineMatch)-Number(a.timelineMatch)||Number(b.locationMatch)-Number(a.locationMatch)||a.alias.localeCompare(b.alias));
   const links=await query('SELECT * FROM multiplayer_links WHERE campaign_a=? OR campaign_b=? ORDER BY created_ms DESC LIMIT 100',[c.id,c.id]);
   const profiles=new Map<string,any>([[c.id,p]]);
   for(const id of new Set<string>(links.map((r:any)=>otherId(r,c.id))))profiles.set(id,await profile(pool,id));
@@ -122,7 +123,7 @@ export function registerMultiplayer(app:Express,ctx:Ctx){
   need(b.scheduledAt===null,'Alliances do not have a scheduled meeting',400);
   const id=randomUUID();
   await pair(c.id,b.target,async db=>{
-   await organizer(db,c.id,u,c);const a=await profile(db,c.id),other=await profile(db,b.target);need(a.enabled&&other?.enabled,'Both campaigns must enable multiplayer');
+   await organizer(db,c.id,u,c);const a=await profile(db,c.id),other=await profile(db,b.target);need(a.enabled&&other?.enabled,'Both campaigns must enable multiplayer');need(shareSetting(settingKind(a.universe_kind),settingKind(other.universe_kind)),'Campaign settings are incompatible',409);
    const ta=asTimeline(a),tb=asTimeline(other);
    need(sameContinuity(ta,tb),'The campaigns belong to different continuities',409);
 
@@ -141,7 +142,7 @@ export function registerMultiplayer(app:Express,ctx:Ctx){
    await organizer(db,c.id,u,c);const r=await linkById(db,id,c.id);
    if(b.action==='close'){need(['pending','accepted'].includes(r.status),'Link is already closed',409);await db.query("UPDATE multiplayer_links SET status='closed' WHERE id=?",[id]);return;}
    need(r.status==='pending'&&r.proposed_by!==c.id,'Only the receiving organizer may respond',409);
-   if(b.action==='accept'){need(r.kind==='alliance','Meet & Play is now a public monthly event',410);const a=await profile(db,c.id),p=await profile(db,other);need(a.enabled&&p.enabled,'Both campaigns must enable multiplayer');need(sameContinuity(asTimeline(a),asTimeline(p))&&sameContinuity(asTimeline(a),asTimeline(r)),'Continuity changed',409);}
+   if(b.action==='accept'){need(r.kind==='alliance','Meet & Play is now a public monthly event',410);const a=await profile(db,c.id),p=await profile(db,other);need(a.enabled&&p.enabled,'Both campaigns must enable multiplayer');need(shareSetting(settingKind(a.universe_kind),settingKind(p.universe_kind)),'Campaign settings are incompatible',409);need(sameContinuity(asTimeline(a),asTimeline(p))&&sameContinuity(asTimeline(a),asTimeline(r)),'Continuity changed',409);}
    await db.query('UPDATE multiplayer_links SET status=? WHERE id=?',[b.action==='accept'?'accepted':'declined',id]);
   });await Promise.all([ctx.notify(c.id),ctx.notify(other)]);res.json({ok:true});
  }));

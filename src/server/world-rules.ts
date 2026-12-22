@@ -30,9 +30,9 @@ const biomes:Record<string,{name:string;terrain:Terrain[]}>={
 const siteNames=['Landing concourse','Relay district','Exchange market','Survey laboratory','Watchpost','Signal ruins','Community clinic'];
 const names=['Iona Vale','Tarin Vos','Mira Sen','Lio Venn','Arden Sol','Nera Olin','Ves Rook','Sera Dain','Keir Noll','Eli Marr'];
 const premises=['A docking coordinator tracks incoming crews.','Residents are organizing a new neighborhood.','Independent merchants need a reliable shipment.','Researchers need help verifying unusual signals.','A patrol is seeking a peaceful solution to a dispute.','Old relay structures hold unexplained records.','A medical team needs supplies for local residents.'];
-export function generateWorld(name:string,kind:string):WorldState{
+export function generateWorld(name:string,kind:string,custom=false):WorldState{
  const width=12,height=8,hash=createHash('sha256').update('living-galaxy-world-v1:'+name.normalize('NFKC').toLowerCase()).digest();
- const biome=biomes[name]||(kind==='station'?{name:'Orbital station',terrain:['industrial','urban','vacuum','plain'] as Terrain[]}:{name:'Frontier',terrain:['plain','ridge','forest','desert'] as Terrain[]});
+ const biome=(!custom&&biomes[name])||(kind==='station'?{name:'Orbital station',terrain:['industrial','urban','vacuum','plain'] as Terrain[]}:{name:'Frontier',terrain:['plain','ridge','forest','desert'] as Terrain[]});
  const terrain=Array.from({length:width*height},(_,i)=>biome.terrain[hash[i%32]+i*13&3]);
  const positions=[[1,4],[4,2],[4,5],[7,2],[9,4],[8,6],[2,1]];
  const sites:Site[]=positions.map(([x,y],i)=>({id:'site-'+i,x,y,name:siteNames[i],kind:siteKinds[i],description:premises[i],npc:names[(hash[i]+i)%names.length],questId:null,reward:i===0?0:100+i*25}));

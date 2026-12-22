@@ -6,3 +6,7 @@ const templates:Record<CatalogKind,[string,string,string][]>={
  item:[['Relay key','Technology',''],['Survey scanner','Tool',''],['Emergency medkit','Medical',''],['Vacuum suit','Armor',''],['Portable shield','Defense',''],['Pulse carbine','Weapon',''],['Arc cutter','Tool',''],['Ion battery','Power',''],['Repair kit','Tool',''],['Encrypted communicator','Technology',''],['Concord credit chip','Currency',''],['Water recycler','Supplies',''],['Hydroponic seed bank','Cargo',''],['Plasma welder','Tool',''],['Field ration','Supplies',''],['Navigation cartridge','Technology',''],['Memory lattice','Materials',''],['Carbon weave','Materials',''],['Emergency beacon','Tool',''],['Cargo seal','Supplies',''],['Oxygen canister','Supplies',''],['Microfusion cell','Power',''],['Habitat module','Cargo',''],['Grav boots','Armor','']]
 };
 export const catalog:CatalogEntry[]=Object.entries(templates).flatMap(([kind,rows])=>rows.map(([name,category,model],i)=>({id:'lg-'+kind+'-'+(i+1),kind:kind as CatalogKind,name,category,model,source:''})));
+
+// Neutral templates for custom Core settings; no Nexus-specific faction or place names.
+export const coreCatalog:CatalogEntry[]=catalog.map(e=>({...e,name:e.name==='Veyra Hauler'?'Freight hauler':e.name==='Concord Runner'?'Rapid courier':e.name==='Concord credit chip'?'Credit chip':e.name,model:e.kind==='ship'?e.model.split(' ').at(-1)||'':e.model}));
+export const settingCatalog=(kind?:'nexus'|'custom')=>kind==='custom'?coreCatalog:catalog;

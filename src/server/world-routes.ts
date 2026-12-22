@@ -53,7 +53,7 @@ export function registerWorldRoutes(app:Express,ctx:Ctx){
   const businesses=await pool.query("SELECT b.name,b.category FROM businesses b LEFT JOIN characters ch ON ch.id=b.owner_character_id WHERE b.campaign_id=? AND b.location_id=? AND b.status='active' AND (? OR ch.owner_id=?) ORDER BY b.name",[c.id,id,gm,u.id]);
   const markets=await pool.query("SELECT m.name,m.stock,m.base_price AS buyPrice FROM market_listings m LEFT JOIN story_entries f ON f.id=m.faction_id WHERE m.campaign_id=? AND m.location_id=? AND m.visible AND NOT m.blocked AND (m.faction_id IS NULL OR f.visible) ORDER BY m.name LIMIT 100",[c.id,id]);
   const [own]=await pool.query('SELECT p.continuity,p.enabled,c.era,c.galaxy_date AS date,c.location FROM multiplayer_profiles p JOIN campaigns c ON c.id=p.campaign_id WHERE c.id=?',[c.id]);
-  const candidates=(!l.hidden&&current&&own?.enabled)?await pool.query('SELECT p.alias,p.continuity,c.era,c.galaxy_date AS date,c.location FROM multiplayer_profiles p JOIN campaigns c ON c.id=p.campaign_id WHERE p.enabled AND p.campaign_id<>? ORDER BY p.alias LIMIT 250',[c.id]):[];
+  const candidates=(!l.hidden&&current&&own?.enabled)?await pool.query('SELECT p.alias,p.continuity,c.era,c.galaxy_date AS date,c.location FROM multiplayer_profiles p JOIN campaigns c ON c.id=p.campaign_id WHERE p.enabled AND p.campaign_id<>? AND c.universe_kind=? ORDER BY p.alias LIMIT 250',[c.id,c.universeKind||'nexus']):[];
   const pres=candidates.filter((r:any)=>timelineMatch(own,r)&&locationMatch(own,r)).map((r:any)=>({alias:r.alias}));
   const rewards=await pool.query("SELECT r.quest_id AS questId,r.amount,r.claimed,s.data FROM planetary_rewards r JOIN story_entries s ON s.id=r.quest_id WHERE r.campaign_id=? AND s.visible",[c.id]);
   const projected=projectWorld(m.state,gm,owned);const questIds=new Set(projected.sites.map(s=>s.questId));
@@ -62,7 +62,7 @@ export function registerWorldRoutes(app:Express,ctx:Ctx){
  app.post(base+'/:locationId/generate',wrap(async(req,res)=>{
   const {u,c}=await guard(req),id=z.string().uuid().parse(req.params.locationId);
   await transaction(c.id,async db=>{const p=await seat(db,c,u),l=await location(db,c,id,p.gm);need(p.gm||p.play&&p.automatic&&await currentLocation(db,c,l),'Only an organizer or automatic party can generate a map');need(!await getMap(db,c,id,true),'Map already exists',409);
-   await db.query('INSERT INTO planetary_maps(location_id,campaign_id,payload) VALUES(?,?,?)',[id,c.id,JSON.stringify(generateWorld(l.name,l.kind))]);
+   await db.query('INSERT INTO planetary_maps(location_id,campaign_id,payload) VALUES(?,?,?)',[id,c.id,JSON.stringify(generateWorld(l.name,l.kind,c.universeKind==='custom'))]);
   });await ctx.notify(c.id);res.status(201).json({ok:true});
  }));
  app.post(base+'/:locationId/action',wrap(async(req,res)=>{

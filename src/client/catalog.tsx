@@ -1,5 +1,5 @@
 import {useEffect,useState} from 'react';
-import {catalog,type CatalogKind,type CatalogEntry} from '../shared/catalog';
+import {settingCatalog,type CatalogKind,type CatalogEntry} from '../shared/catalog';
 import {parseCatalog} from '../shared/catalog-import';
 import {canManage,type Campaign} from '../shared/model';
 import type {Api,Lang} from './story';
@@ -8,16 +8,16 @@ function useCatalog(campaignId:string,api:Api,refreshKey=0){
  useEffect(()=>{let stale=false;void api<CatalogEntry[]>('/campaigns/'+campaignId+'/catalog').then(d=>{if(!stale){setCustom(d);setError('');}}).catch(e=>{if(!stale)setError(e instanceof Error?e.message:String(e));});return()=>{stale=true;};},[campaignId,refreshKey]);
  return {custom,setCustom,error};
 }
-export function CatalogPicker({lang,kinds,onPick,campaignId,api}:{lang:Lang;kinds:CatalogKind[];onPick:(e:CatalogEntry)=>void;campaignId:string;api:Api}){
+export function CatalogPicker({lang,kinds,onPick,campaignId,api,universeKind}:{lang:Lang;kinds:CatalogKind[];onPick:(e:CatalogEntry)=>void;campaignId:string;api:Api;universeKind?:Campaign['universeKind']}){
  const [q,setQ]=useState(''),[id,setId]=useState('');
  const {custom,error}=useCatalog(campaignId,api);
- const rows=[...catalog,...custom].filter(e=>kinds.includes(e.kind)&&[e.name,e.model,e.category].join(' ').toLowerCase().includes(q.toLowerCase()));
- return <div className="catalog-picker"><label>{lang==='nl'?'Zoek in referentiecatalogus':'Search reference catalog'}<input value={q} onChange={e=>{setQ(e.target.value);setId('');}} placeholder="X-wing, Comlink…"/></label><label>{lang==='nl'?'Sjabloon':'Template'}<select value={id} onChange={e=>{setId(e.target.value);const selected=rows.find(x=>x.id===e.target.value);if(selected)onPick(selected);}}><option value="">{lang==='nl'?'Kies een sjabloon (optioneel)':'Choose a template (optional)'}</option>{rows.map(e=><option key={e.id} value={e.id}>{e.name} — {e.category}</option>)}</select></label>{error&&<small>{error}</small>}</div>;
+ const rows=[...settingCatalog(universeKind),...custom].filter(e=>kinds.includes(e.kind)&&[e.name,e.model,e.category].join(' ').toLowerCase().includes(q.toLowerCase()));
+ return <div className="catalog-picker"><label>{lang==='nl'?'Zoek in referentiecatalogus':'Search reference catalog'}<input value={q} onChange={e=>{setQ(e.target.value);setId('');}} placeholder="Survey scanner, Wayfarer…"/></label><label>{lang==='nl'?'Sjabloon':'Template'}<select value={id} onChange={e=>{setId(e.target.value);const selected=rows.find(x=>x.id===e.target.value);if(selected)onPick(selected);}}><option value="">{lang==='nl'?'Kies een sjabloon (optioneel)':'Choose a template (optional)'}</option>{rows.map(e=><option key={e.id} value={e.id}>{e.name} — {e.category}</option>)}</select></label>{error&&<small>{error}</small>}</div>;
 }
 export function Catalog({lang,campaign,api,refreshKey,report}:{lang:Lang;campaign:Campaign;api:Api;refreshKey:number;report:(e:unknown)=>void}){
  const t=(nl:string,en:string)=>lang==='nl'?nl:en,gm=canManage(campaign.role),base='/campaigns/'+campaign.id+'/catalog';
  const [q,setQ]=useState(''),[kind,setKind]=useState<CatalogKind|'all'>('all'),[source,setSource]=useState('all'),[raw,setRaw]=useState(''),[message,setMessage]=useState(''),[busy,setBusy]=useState(false),[page,setPage]=useState(0);
- const {custom,setCustom,error}=useCatalog(campaign.id,api,refreshKey),all=[...catalog,...custom],customIds=new Set(custom.map(e=>e.id));
+ const {custom,setCustom,error}=useCatalog(campaign.id,api,refreshKey),all=[...settingCatalog(campaign.universeKind),...custom],customIds=new Set(custom.map(e=>e.id));
  const rows=all.filter(e=>(kind==='all'||e.kind===kind)&&(source==='all'||(source==='custom')===customIds.has(e.id))&&[e.name,e.category,e.model].join(' ').toLowerCase().includes(q.toLowerCase()));
  const shown=rows.slice(page*60,page*60+60);
  async function reload(){setCustom(await api<CatalogEntry[]>(base));}

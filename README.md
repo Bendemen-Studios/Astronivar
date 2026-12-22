@@ -1,8 +1,13 @@
-# Astronivar — Campaign Command v0.15.8
+# Astronivar — Campaign Command v0.16.0
 
 Een zelfstandige Nederlandse/Engelse webapp voor een permanente tabletop
 space-opera-campagne, ontworpen voor zelfhosting. Compatibel met elke eigen
 campagnetijdlijn; officiële spelregels blijven extern. Een oorspronkelijk sciencefiction-universum met eigen facties, locaties en catalogus.
+
+## v0.16.0 — Universe Builder
+Choose Astronivar Nexus or Astronivar Core when creating a campaign. Core campaigns define their own name, premise, technology and tone, begin with no seeded factions, use neutral starter locations and catalog templates, and provide custom public lore to the AI GM. GMs can revise the setting with conflict detection; players read it. Setting kind is fixed to prevent accidental continuity changes. The existing faction, atlas, NPC and story editors remain campaign-local.
+
+Core multiplayer remains opt-in: share a unique continuity code with another Core campaign to make alliances and expeditions possible. Nexus multiplayer and Global Missions remain in Nexus; public monthly Meet & Play remains independently accessible. Existing campaigns default to Nexus via additive MariaDB migration 026. Free gameplay and the separate IP licensing and encrypted PDF distribution are unchanged. Core world-building on this platform does not grant external commercial rights.
 
 ## v0.15.8 — Automatic encrypted rulebook updates
 The public repository contains only encrypted rulebook payloads (RSA-OAEP SHA-256 wraps a random AES-256-GCM key per PDF). The private recipient key is delivered separately, never committed. Install it once as `/etc/astronivar/rulebooks-private.pem` with owner-only permissions (0600); keep a secure offline backup. Use `ASTRONIVAR_RULEBOOK_KEY_FILE` for a different absolute key path. `ASTRONIVAR_RULEBOOK_DIR` must be a non-webroot absolute directory, readable by the PM2 app account. Run `bash deploy/update-vps.sh`. On the first transition from v0.15.7, also run `node --env-file-if-exists=.env deploy/rulebooks.mjs install` once because the previous version of the script may already be running. Subsequent VPS updates install the encrypted release automatically.

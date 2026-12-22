@@ -24,19 +24,19 @@ export function repair(s:ShipOperations,stats:ShipStats){
  if(s.parts<1||stats.hull>=stats.maxHull)throw new GalaxyError(409,'Repair requires one salvage part and damaged hull');
  s.parts--;stats.hull=Math.min(stats.maxHull,stats.hull+Math.max(1,Math.ceil(stats.maxHull*(s.upgrades.includes('Repair drone')?.4:.25))));log(s,'Hull repaired to '+stats.hull+'/'+stats.maxHull);
 }
-export function spaceEvent():SpaceEvent{
+export function spaceEvent(custom=false):SpaceEvent{
  const options=[
  {title:'Derelict courier',description:'Sensors detect an abandoned courier vessel drifting near the shipping lane.',options:['Recover salvage','Leave the vessel undisturbed'],reward:2},
  {title:'Distress beacon',description:'A damaged civilian relay requests assistance before its reserve power fails.',options:['Assist the relay','Continue the journey'],reward:1},
  {title:'Unmarked debris field',description:'A scattered field of old industrial equipment offers useful components.',options:['Recover components','Plot a safe bypass'],reward:2},
- {title:'Petrovski patrol',description:'A corporate security vessel challenges the crew near a frontier route.',options:['Engage patrol','Withdraw peacefully'],reward:0}
+ {title:custom?'Unknown patrol':'Petrovski patrol',description:'A corporate security vessel challenges the crew near a frontier route.',options:['Engage patrol','Withdraw peacefully'],reward:0}
  ] as const;const e=options[randomInt(options.length)];return {...e,id:randomUUID(),options:[...e.options]};
 }
-export function startBattle(s:ShipOperations,stats:ShipStats){
+export function startBattle(s:ShipOperations,stats:ShipStats,custom=false){
  if(s.battle?.status==='active'||stats.hull<1)throw new GalaxyError(409,'Cannot start space combat');
  const hull=Math.max(2,Math.ceil(stats.maxHull*.65));
  s.lastBattle=Date.now();
- s.battle={enemy:'Petrovski security cutter',hull,maxHull:hull,round:1,used:[],evade:false,status:'active',log:['Hostile vessel detected. Crew stations ready.']};
+ s.battle={enemy:custom?'Hostile security cutter':'Petrovski security cutter',hull,maxHull:hull,round:1,used:[],evade:false,status:'active',log:['Hostile vessel detected. Crew stations ready.']};
 }
 const record=(b:Battle,text:string)=>{b.log=[...b.log,text].slice(-60);};
 export const actionStations:Record<SpaceAction,Station>={fire:'Weapons',evade:'Bridge',restore:'Engineering',retreat:'Bridge'};

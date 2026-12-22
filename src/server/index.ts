@@ -6,7 +6,7 @@ import {termsVersion} from '../shared/legal.js';
 import {legalConfig} from './legal-config.js';
 import {registerBusinessAutomation,startBusinessAutomation} from './business-automation.js';
 import {registerWorldRoutes} from './world-routes.js';
-import {universe} from '../shared/universe.js';
+import {initialFactions,settingKind,universeCreationSchema,universeUpdateSchema,universeFromRow} from './universe-builder-rules.js';
 import {newStory} from '../shared/story.js';
 import {registerCommunityEvents,startCommunityEvents} from './community-events.js';
 import {registerMultiplayer,startGlobalMissions} from './multiplayer.js';
@@ -78,7 +78,7 @@ async function auth(cookie?:string):Promise<User|null>{
 }
 async function requireUser(req:Request){const user=await auth(req.headers.cookie);if(!user)throw new HttpError(401,'Login required');return user;}
 async function requireAdmin(req:Request){const u=await requireUser(req);if(!u.isAdmin)throw new HttpError(403,'Administrator required');return u;}
-function campaignRow(r:any,u:User):Campaign{r.player_mode=r.player_mode&&r.mode==='automatic'&&accessRules(campaignAccessTier()).ai;return {id:r.id,name:r.name,description:r.description,era:r.era,galaxyDate:r.galaxy_date,location:r.location,chapter:r.chapter,treasury:Number(r.treasury),playerMode:!!r.player_mode&&(u.isAdmin||canManage(r.role)),role:r.player_mode&&(u.isAdmin||canManage(r.role))?'player':u.isAdmin?'admin':r.role};}
+function campaignRow(r:any,u:User):Campaign{r.player_mode=r.player_mode&&r.mode==='automatic'&&accessRules(campaignAccessTier()).ai;return {universeKind:settingKind(r.universe_kind),id:r.id,name:r.name,description:r.description,era:r.era,galaxyDate:r.galaxy_date,location:r.location,chapter:r.chapter,treasury:Number(r.treasury),playerMode:!!r.player_mode&&(u.isAdmin||canManage(r.role)),role:r.player_mode&&(u.isAdmin||canManage(r.role))?'player':u.isAdmin?'admin':r.role};}
 async function campaign(u:User,id:string):Promise<Campaign>{
  const rows=await query('SELECT c.*,m.role,pm.user_id AS player_mode,cs.mode,cb.tier,cb.paid_until,cb.provider_mode FROM campaigns c LEFT JOIN campaign_settings cs ON cs.campaign_id=c.id LEFT JOIN campaign_billing cb ON cb.campaign_id=c.id LEFT JOIN galaxy_player_mode pm ON pm.campaign_id=c.id AND pm.user_id=? LEFT JOIN campaign_members m ON c.id=m.campaign_id AND m.user_id=? WHERE c.id=? AND (m.user_id IS NOT NULL OR ?=TRUE)',[u.id,u.id,id,u.isAdmin]);
  if(!rows.length)throw new HttpError(404,'Campaign not found');const row=rows[0],c=campaignRow(row,u);
@@ -137,8 +137,8 @@ app.post('/api/users',route(async(req,res)=>{await requireAdmin(req);const b=acc
 app.get('/api/campaigns',route(async(req,res)=>{const u=await requireUser(req);const rows=await query('SELECT c.*,m.role,pm.user_id AS player_mode,cs.mode,cb.tier,cb.paid_until,cb.provider_mode FROM campaigns c LEFT JOIN campaign_settings cs ON cs.campaign_id=c.id LEFT JOIN campaign_billing cb ON cb.campaign_id=c.id LEFT JOIN galaxy_player_mode pm ON pm.campaign_id=c.id AND pm.user_id=? LEFT JOIN campaign_members m ON c.id=m.campaign_id AND m.user_id=? WHERE m.user_id IS NOT NULL OR ?=TRUE ORDER BY c.created_at DESC',[u.id,u.id,u.isAdmin]);res.json(await Promise.all(rows.map((r:any)=>u.isAdmin?campaignRow(r,u):campaign(u,r.id))));}));
 async function event(id:string,u:User,message:string,priv=false){await query('INSERT INTO campaign_events(id,campaign_id,actor_id,message,private_to_gm) VALUES (?,?,?,?,?)',[randomUUID(),id,u.id,message,priv]);}
 app.post('/api/campaigns',route(async(req,res)=>{
- const u=await requireUser(req),b=campaignSchema.parse(req.body),id=randomUUID(),conn=await pool.getConnection();
- try{await conn.beginTransaction();await conn.query('INSERT INTO campaigns(id,name,description,era,galaxy_date,location,chapter,treasury,created_by) VALUES (?,?,?,?,?,?,?,?,?)',[id,b.name,b.description,b.era,b.galaxyDate,b.location,b.chapter,b.treasury,u.id]);await conn.query('INSERT INTO campaign_members VALUES (?,?,?)',[id,u.id,'gm']);await conn.query('INSERT INTO campaign_settings(campaign_id) VALUES(?)',[id]);for(const faction of universe.factions)await conn.query("INSERT INTO story_entries(id,campaign_id,kind,visible,data) VALUES(?,?,'factions',TRUE,?)",[randomUUID(),id,JSON.stringify({...newStory(),...faction,visible:true,status:'active'})]);if(b.treasury>0)await conn.query("INSERT INTO credit_transactions(campaign_id,request_id,actor_id,kind,to_ref,to_name,amount,to_balance,note) VALUES (?,?,?,'opening','treasury','Campaign treasury',?,?,'Opening balance')",[id,id,u.id,b.treasury,b.treasury]);await conn.query('INSERT INTO campaign_events(id,campaign_id,actor_id,message) VALUES (?,?,?,?)',[randomUUID(),id,u.id,'Campaign created']);await conn.commit();}catch(e){await conn.rollback();throw e;}finally{conn.release();}
+ const u=await requireUser(req),b=campaignSchema.extend({universe:universeCreationSchema.default({kind:'nexus'})}).parse(req.body),id=randomUUID(),conn=await pool.getConnection();
+ try{await conn.beginTransaction();await conn.query('INSERT INTO campaigns(id,name,description,era,galaxy_date,location,chapter,treasury,created_by) VALUES (?,?,?,?,?,?,?,?,?)',[id,b.name,b.description,b.era,b.galaxyDate,b.location,b.chapter,b.treasury,u.id]);await conn.query('INSERT INTO campaign_members VALUES (?,?,?)',[id,u.id,'gm']);await conn.query('INSERT INTO campaign_settings(campaign_id) VALUES(?)',[id]);if(b.universe.kind==='custom')await conn.query('UPDATE campaigns SET universe_kind=?,universe_name=?,universe_premise=?,universe_technology=?,universe_tone=? WHERE id=?',['custom',b.universe.name,b.universe.premise,b.universe.technology,b.universe.tone,id]);for(const faction of initialFactions(b.universe.kind))await conn.query("INSERT INTO story_entries(id,campaign_id,kind,visible,data) VALUES(?,?,'factions',TRUE,?)",[randomUUID(),id,JSON.stringify({...newStory(),...faction,visible:true,status:'active'})]);if(b.treasury>0)await conn.query("INSERT INTO credit_transactions(campaign_id,request_id,actor_id,kind,to_ref,to_name,amount,to_balance,note) VALUES (?,?,?,'opening','treasury','Campaign treasury',?,?,'Opening balance')",[id,id,u.id,b.treasury,b.treasury]);await conn.query('INSERT INTO campaign_events(id,campaign_id,actor_id,message) VALUES (?,?,?,?)',[randomUUID(),id,u.id,'Campaign created']);await conn.commit();}catch(e){await conn.rollback();throw e;}finally{conn.release();}
  res.status(201).json(await campaign(u,id));
 }));
 app.get('/api/campaigns/:id',route(async(req,res)=>{
@@ -149,6 +149,24 @@ app.get('/api/campaigns/:id',route(async(req,res)=>{
  const locationCount=await query('SELECT COUNT(*) AS count FROM galaxy_locations WHERE campaign_id=? AND archived=FALSE AND (?=TRUE OR hidden=FALSE)',[c.id,canManage(c.role)]);
  const shipCount=await query('SELECT COUNT(*) AS count FROM ships s LEFT JOIN characters ch ON ch.id=s.owner_character_id WHERE s.campaign_id=? AND (?=TRUE OR s.owner_character_id IS NULL OR (?=TRUE AND (ch.owner_id=? OR EXISTS(SELECT 1 FROM ship_crew sc JOIN characters cm ON cm.id=sc.character_id WHERE sc.ship_id=s.id AND cm.owner_id=?))))',[c.id,canManage(c.role),c.role==='player',u.id,u.id]);
  res.json({campaign:c,members,characterCount:Number(counts[0].count),locationCount:Number(locationCount[0].count),shipCount:Number(shipCount[0].count),events:rows.map((r:any)=>({id:r.id,message:r.message,actor:r.actor,privateToGm:!!r.private_to_gm,createdAt:r.created_at}))});
+}));
+app.get('/api/campaigns/:id/universe',route(async(req,res)=>{
+ const u=await requireUser(req),c=await campaign(u,req.params.id);
+ const [row]=await query('SELECT universe_kind,universe_name,universe_premise,universe_technology,universe_tone,universe_revision FROM campaigns WHERE id=?',[c.id]);
+ res.json(universeFromRow(row));
+}));
+app.put('/api/campaigns/:id/universe',route(async(req,res)=>{
+ const u=await requireUser(req),c=await campaign(u,req.params.id);ensure(canManage(c.role));
+ const b=universeUpdateSchema.parse(req.body);
+ await transaction(c.id,async db=>{
+  const p=await planState(db,c.id),[owner]=await db.query('SELECT created_by FROM campaigns WHERE id=?',[c.id]);
+  const gms=p.members.filter(m=>['gm','assistant_gm'].includes(m.role)).sort((a,b)=>a.user_id===owner.created_by?-1:b.user_id===owner.created_by?1:a.user_id.localeCompare(b.user_id));
+  ensure((u.isAdmin||gms[0]?.user_id===u.id)&&!p.members.some(m=>m.user_id===u.id&&m.player_mode));
+  if(c.universeKind!=='custom')throw new HttpError(409,'Nexus setting cannot be edited');
+  const result=await db.query("UPDATE campaigns SET universe_name=?,universe_premise=?,universe_technology=?,universe_tone=?,universe_revision=universe_revision+1 WHERE id=? AND universe_kind='custom' AND universe_revision=?",[b.name,b.premise,b.technology,b.tone,c.id,b.revision]);
+  if(!result.affectedRows)throw new HttpError(409,'Universe changed; reload before saving');
+  await db.query('INSERT INTO campaign_events(id,campaign_id,actor_id,message) VALUES (?,?,?,?)',[randomUUID(),c.id,u.id,'Universe settings updated']);
+ });await notify(c.id);res.json({ok:true});
 }));
 app.patch('/api/campaigns/:id',route(async(req,res)=>{
  const u=await requireUser(req),c=await campaign(u,req.params.id);ensure(canManage(c.role));const b=campaignSchema.parse(req.body);

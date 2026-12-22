@@ -42,6 +42,36 @@ assert.equal((await req('/licenses/checkout','POST',indieCheckout,player.cookie)
 assert.equal((await req('/licenses/'+randomUUID()+'/indie-ineligible','POST',{confirmed:true},player.cookie)).status,404);
 const body={name:'Test '+Date.now(),description:'',era:'Test era',galaxyDate:'1',location:'Test world',chapter:'Test',treasury:5000};
 const c=await req('/campaigns','POST',body,a.cookie);assert.equal(c.status,201);const path='/campaigns/'+c.data.id;
+// Universe Builder is additive; existing/default campaigns retain Nexus.
+assert.equal(c.data.universeKind,'nexus');
+assert.equal((await req(path+'/universe','GET',undefined,a.cookie)).data.kind,'nexus');
+const customDraft={name:'Core Test Universe',premise:'A world built from scratch.',technology:'Gate travel',tone:'Hopeful'};
+const createCore=await req('/campaigns','POST',{...body,name:'Core Test '+Date.now(),universe:{kind:'custom',...customDraft}},a.cookie);
+assert.equal(createCore.status,201);const cp='/campaigns/'+createCore.data.id;
+assert.equal(createCore.data.universeKind,'custom');
+assert.deepEqual((await req(cp+'/story/factions','GET',undefined,a.cookie)).data,[]);
+assert.equal((await req(cp+'/universe','GET',undefined,player.cookie)).status,404);
+assert.equal((await req(cp+'/members','PUT',{email:addr,role:'player'},a.cookie)).status,200);
+assert.equal((await req(cp+'/universe','GET',undefined,player.cookie)).data.name,customDraft.name);
+assert.equal((await req(cp+'/universe','PUT',{...customDraft,revision:1},player.cookie)).status,403);
+assert.equal((await req(path+'/universe','PUT',{...customDraft,revision:1},a.cookie)).status,409);
+assert.equal((await req(cp+'/universe','PUT',{...customDraft,name:'Changed world',revision:1},a.cookie)).status,200);
+assert.equal((await req(cp+'/universe','PUT',{...customDraft,revision:1},a.cookie)).status,409);
+assert.equal((await req(cp+'/universe','GET',undefined,a.cookie)).data.name,'Changed world');
+assert.equal((await req(cp+'/galaxy/starter','POST',{withRoutes:true},a.cookie)).data.created,3);
+assert.equal((await req(cp+'/multiplayer/global','GET',undefined,a.cookie)).status,403);
+const continuity='test-'+randomUUID();
+assert.equal((await req(cp+'/multiplayer/profile','PUT',{enabled:true,alias:'Core test',continuity},a.cookie)).status,200);
+assert.equal((await req(path+'/multiplayer/profile','PUT',{enabled:true,alias:'Nexus test',continuity},a.cookie)).status,200);
+assert.equal((await req(cp+'/multiplayer/directory','GET',undefined,a.cookie)).data.directory.some(r=>r.id===c.data.id),false);
+assert.equal((await req(cp+'/multiplayer/links','POST',{target:c.data.id,kind:'alliance',scheduledAt:null},a.cookie)).status,409);
+const corePeer=await req('/campaigns','POST',{...body,name:'Core Peer '+Date.now(),universe:{kind:'custom',...customDraft}},a.cookie);
+assert.equal(corePeer.status,201);
+const peer='/campaigns/'+corePeer.data.id;
+assert.equal((await req(peer+'/multiplayer/profile','PUT',{enabled:true,alias:'Core peer',continuity},a.cookie)).status,200);
+assert.equal((await req(cp+'/multiplayer/directory','GET',undefined,a.cookie)).data.directory.some(r=>r.id===corePeer.data.id),true);
+assert.equal((await req(cp+'/multiplayer/links','POST',{target:corePeer.data.id,kind:'alliance',scheduledAt:null},a.cookie)).status,201);
+
 assert.equal((await req(path,'GET',undefined,player.cookie)).status,404);
 assert.equal((await req(path+'/members','PUT',{email:addr,role:'player'},a.cookie)).status,200);
 assert.equal((await req(path,'PATCH',body,player.cookie)).status,403);

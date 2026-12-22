@@ -9,9 +9,10 @@ const scenes=[
 ] as const;
 export const DAY=86400000;
 export const newIntelligence=():Intelligence=>({automatic:false,chapter:1,memory:[],event:null,history:[],nextAt:0});
-export function createEvent(campaignId:string,chapter:number,now:number,prior?:string):WorldEvent{
+export function createEvent(campaignId:string,chapter:number,now:number,prior?:string,custom=false):WorldEvent{
  const seed=createHash('sha256').update(campaignId).digest().readUInt32BE(0);
- const s=scenes[(seed+chapter-1)%scenes.length];
+ const selected=scenes[(seed+chapter-1)%scenes.length];
+ const s=custom&&selected===scenes[0]?{...selected,description:'An abandoned communications relay broadcasts an encrypted distress signal. Unknown patrols are closing in.',effects:['The crew discovers a hidden civilian frequency.',selected.effects[1],selected.effects[2]] as const}:selected;
  return {id:randomUUID(),title:s.title,description:prior?'Previously: '+prior+'\n\n'+s.description:s.description,choices:[...s.choices],effects:[...s.effects],deadline:now+DAY,votes:{}};
 }
 export function addMemory(s:Intelligence,text:string,now:number,source:'gm'|'event'='gm'){

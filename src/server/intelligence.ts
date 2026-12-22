@@ -59,7 +59,7 @@ export function registerIntelligence(app:Express,ctx:Ctx){
    }else if(b.action==='generate'){
     if(p.mode!=='manual'&&(!p.automatic||!s.automatic))throw new AssetError(403,'Enable automatic story events first');
     if(s.event||s.nextAt>now)throw new AssetError(409,'A story event is active or cooling down');
-    s.event=createEvent(c.id,s.chapter,now,s.history.at(-1)?.effect);
+    s.event=createEvent(c.id,s.chapter,now,s.history.at(-1)?.effect,c.universeKind==='custom');
    }else{
     if(!s.event||s.event.id!==b.id)throw new AssetError(409,'Story event changed');
     if(b.action==='vote'){
@@ -87,7 +87,7 @@ export function registerIntelligence(app:Express,ctx:Ctx){
      if(!s.automatic)return false;
      if(!p.automatic){await save(db,id,s,now+3600000);return false;}
      if(s.event&&s.event.deadline<=now)settleEvent(s,eligibleUsers(p),now);
-     else if(!s.event&&s.nextAt<=now)s.event=createEvent(id,s.chapter,now,s.history.at(-1)?.effect);
+     else if(!s.event&&s.nextAt<=now){const [row]=await db.query('SELECT universe_kind FROM campaigns WHERE id=?',[id]);s.event=createEvent(id,s.chapter,now,s.history.at(-1)?.effect,row.universe_kind==='custom');}
      else return false;
      await save(db,id,s,s.event?.deadline??s.nextAt);return true;
     });if(changed)await ctx.notify(id);

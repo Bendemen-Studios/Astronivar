@@ -35,9 +35,9 @@ async function ledger(db:DB,r:any,actor:string,balance:number,amount:number,kind
 }
 async function competition(db:DB,r:any){const [v]=await db.query("SELECT COUNT(*) AS n FROM businesses WHERE campaign_id=? AND location_id=? AND status='active'",[r.campaign_id,r.location_id]);return Number(v.n)||1;}
 async function timelines(db:DB,aid:string,bid:string){
- const rows=await db.query('SELECT c.id,c.era,c.galaxy_date AS date,c.location,p.continuity,p.alias,p.enabled FROM campaigns c JOIN multiplayer_profiles p ON p.campaign_id=c.id WHERE c.id IN (?,?)',[aid,bid]);
+ const rows=await db.query('SELECT c.id,c.era,c.galaxy_date AS date,c.location,c.universe_kind,p.continuity,p.alias,p.enabled FROM campaigns c JOIN multiplayer_profiles p ON p.campaign_id=c.id WHERE c.id IN (?,?)',[aid,bid]);
  const a=rows.find((x:any)=>x.id===aid),b=rows.find((x:any)=>x.id===bid);
- return a?.enabled&&b?.enabled&&timelineMatch(a,b)?{a,b}:null;
+ return a?.enabled&&b?.enabled&&a.universe_kind===b.universe_kind&&timelineMatch(a,b)?{a,b}:null;
 }
 async function alliance(db:DB,cid:string,id:string,other?:string){
  const [a]=await db.query("SELECT * FROM multiplayer_links WHERE id=? AND kind='alliance' AND status='accepted' AND (campaign_a=? OR campaign_b=?)",[id,cid,cid]);need(a,'Accepted alliance required',403);

@@ -42,3 +42,10 @@ export const starterRoutes:{a:string;b:string;hours:number;fuelCost:number}[]=[
  {a:'Nimbus Reach',b:'Outer Drift',hours:8,fuelCost:3},{a:'Ilyon',b:'Outer Drift',hours:18,fuelCost:5},
  {a:'Cinderreach',b:'Veyra Station',hours:16,fuelCost:5}
 ];
+
+// Neutral, editable starting points for Core campaigns.
+export function coreAtlas(start:string){
+ const names=[start,...['Frontier outpost','Uncharted system','Transit hub'].filter(n=>n.toLowerCase()!==start.toLowerCase())].slice(0,3);
+ const locations:LocationDraft[]=names.map((name,i)=>({name,x:[430,650,250][i],y:[430,270,650][i],kind:i===2?'system':'station',region:'',description:'',hidden:false,archived:false}));
+ return {locations,routes:names.slice(1).map((b,i)=>({a:names[0],b,hours:8+i*4,fuelCost:2+i}))};
+}

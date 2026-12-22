@@ -21,7 +21,7 @@ async function saveOperations(db:DB,cid:string,sid:string,state:ShipOperations){
 export async function ensureNoSpaceBattle(db:DB,cid:string,sid:string){need((await readOperations(db,cid,sid)).battle?.status!=='active','Finish space combat first',409);}
 export async function recordTravelEvent(db:DB,cid:string,sid:string){
  const s=await readOperations(db,cid,sid);
- if(!s.event&&randomInt(3)===0){s.event=spaceEvent();log(s,s.event.title+' detected during journey');await saveOperations(db,cid,sid,s);}
+ if(!s.event&&randomInt(3)===0){const [row]=await db.query('SELECT universe_kind FROM campaigns WHERE id=?',[cid]);s.event=spaceEvent(row.universe_kind==='custom');log(s,s.event.title+' detected during journey');await saveOperations(db,cid,sid,s);}
 }
 async function readShip(db:DB,c:Campaign,u:User,id:string,lock=false){
  const [ship]=await db.query('SELECT s.* FROM ships s WHERE s.campaign_id=? AND s.id=?'+(lock?' FOR UPDATE':''),[c.id,id]);need(ship,'Ship not found',404);
@@ -74,7 +74,7 @@ export function registerShipOperations(app:Express,ctx:Ctx){
    const inBattle=s.battle?.status==='active';
    need(!['destroyed','retired'].includes(ship.status)||b.action==='abortBattle','Ship unavailable',409);
    if(b.action==='abortBattle'){need(gm&&inBattle);s.battle!.status='retreated';log(s,'Combat ended by GM');}
-   else if(b.action==='gmStart'||b.action==='gmRound'){need(gm&&p.mode==='manual'&&p.gms>0&&publicLocation,'Manual GM with public ship required');if(b.action==='gmStart')startBattle(s,stats);else enemyRound(s,stats);}
+   else if(b.action==='gmStart'||b.action==='gmRound'){need(gm&&p.mode==='manual'&&p.gms>0&&publicLocation,'Manual GM with public ship required');if(b.action==='gmStart')startBattle(s,stats,c.universeKind==='custom');else enemyRound(s,stats);}
    else if(b.action==='provision'){need(gm&&p.mode==='manual'&&!inBattle,'Manual GM only, outside combat');addParts(s,b.parts);log(s,'GM provisioned '+b.parts+' salvage parts');}
    else{
     need(publicLocation,'Ship must be at a public active location',409);
@@ -89,13 +89,13 @@ export function registerShipOperations(app:Express,ctx:Ctx){
     else if(b.action==='endRound'){need(manageAction,'Only the GM may resolve enemy rounds in manual mode');enemyRound(s,stats);}
     else{
      need(!inBattle,'Finish space combat first',409);
-     if(b.action==='startBattle'){need(manageAction,'Only the GM may start combat in manual mode');need(gm||Date.now()-(s.lastBattle||0)>=15*60000,'Wait 15 minutes between initiated encounters',409);requireStation(s,ch.id,'Bridge');startBattle(s,stats);}
+     if(b.action==='startBattle'){need(manageAction,'Only the GM may start combat in manual mode');need(gm||Date.now()-(s.lastBattle||0)>=15*60000,'Wait 15 minutes between initiated encounters',409);requireStation(s,ch.id,'Bridge');startBattle(s,stats,c.universeKind==='custom');}
      else if(b.action==='repair'){requireStation(s,ch.id,'Engineering');need(['docked','damaged'].includes(ship.status),'Dock before repairing',409);repair(s,stats);}
      else if(b.action==='upgrade'){requireStation(s,ch.id,'Engineering');need(ship.status==='docked','Dock before upgrading',409);install(s,b.upgrade);}
      else if(b.action==='event'){
       requireStation(s,ch.id,'Bridge');need(s.event?.id===b.id,'Space event changed',409);const e=s.event!;
       if(b.choice===0){
-       if(!e.reward){need(manageAction,'Only the GM may initiate combat in manual mode');need(gm||Date.now()-(s.lastBattle||0)>=15*60000,'Wait 15 minutes between initiated encounters',409);startBattle(s,stats);}
+       if(!e.reward){need(manageAction,'Only the GM may initiate combat in manual mode');need(gm||Date.now()-(s.lastBattle||0)>=15*60000,'Wait 15 minutes between initiated encounters',409);startBattle(s,stats,c.universeKind==='custom');}
        else{const roll=check(sheet,'Piloting',12);if(roll.passed)addParts(s,e.reward);log(s,e.title+' · d20 '+roll.total+' vs '+roll.dc+(roll.passed?' · +'+e.reward+' salvage':' · no salvage recovered'));}
       }else log(s,e.title+' · crew continued safely');
       s.event=null;
@@ -108,7 +108,7 @@ export function registerShipOperations(app:Express,ctx:Ctx){
        if(Number(inserted.affectedRows)){const [a,b]=routeEndpoints(location.id,lid);await db.query('INSERT INTO galaxy_routes(id,campaign_id,origin_id,destination_id,name,hours,fuel_cost,hidden,active) VALUES(?,?,?,?,?,6,2,FALSE,TRUE)',[randomUUID(),c.id,a,b,'Survey route to '+d.name]);s.discoveries=[...s.discoveries,{name:d.name,at:now}].slice(-50);addParts(s,2);log(s,'Discovered '+d.name+' · d20 '+roll.total+' vs '+roll.dc+' · +2 salvage');}
        else log(s,'Survey rediscovered an existing world');
       }else log(s,'Survey inconclusive · d20 '+roll.total+' vs '+roll.dc);
-      if(!s.event)s.event=spaceEvent();
+      if(!s.event)s.event=spaceEvent(c.universeKind==='custom');
      }
     }
    }
