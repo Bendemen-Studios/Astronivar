@@ -1,4 +1,8 @@
 # Changelog
+## 0.15.7 — Core rulebooks
+- Add English and Dutch PDF download routes using existing license entitlement checks.
+- PDF contents remain outside the public repository and webroot.
+
 ## 0.15.6 — Indie licensing
 - Add Indie Basic (EUR 80/year excl. VAT) and Indie Advanced (EUR 120/year excl. VAT) for independent creators and teams of up to five with EUR 5,000 rolling annual Core-related revenue.
 - Add eligibility declaration, reporting of exceeded limits, cancellation and upgrade path; keep existing contracts and payment prices unchanged.

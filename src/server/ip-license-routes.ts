@@ -1,3 +1,4 @@
+import {rulebookFiles,rulebookLanguage,readRulebook,rulebookAvailability} from './rulebooks.js';
 import express,{type Express,type Request,type Response,type NextFunction} from 'express';
 import rateLimit from 'express-rate-limit';
 import {z} from 'zod';
@@ -84,6 +85,13 @@ async function reconcile(id:string){
 export function registerIpLicenseWebhook(app:Express){
  app.post('/api/licenses/webhook',limiter(120),express.urlencoded({extended:false,limit:'4kb'}),route(async(req,res)=>{const id=z.string().regex(/^tr_[A-Za-z0-9]+$/).max(64).parse(req.body?.id);await applyPayment(id);res.send('OK');}));
 }
+async function downloadGrant(userId:string){
+ const [free]=await pool.query('SELECT accepted_ms,terms_version,terms_text FROM ip_free_licenses WHERE user_id=? ORDER BY accepted_ms DESC LIMIT 1',[userId]);
+ const rows=await pool.query('SELECT * FROM ip_commercial_licenses WHERE user_id=?',[userId]);
+ const paid=rows.find((r:any)=>commercialActive(r));
+ if(!free&&!paid)throw new AssetError(403,'An accepted license is required');
+ return paid?{tier:paid.tier,reference:paid.id,validUntil:new Date(Number(paid.paid_until_ms)).toISOString(),termsVersion:paid.terms_version,terms:paid.terms_text}:{tier:'free',termsVersion:free.terms_version,terms:free.terms_text};
+}
 export function registerIpLicenseRoutes(app:Express,requireUser:(req:Request)=>Promise<User>){
  app.get('/api/licenses/config',(_req,res)=>res.json({enabled:enabled(),testMode:providerMode()==='test',indieRevenueCapCents,indieTeamCap}));
  app.get('/api/licenses/admin',route(async(req,res)=>{
@@ -96,15 +104,21 @@ export function registerIpLicenseRoutes(app:Express,requireUser:(req:Request)=>P
   const u=await requireUser(req);
   const [free]=await pool.query('SELECT accepted_ms,terms_version,terms_text FROM ip_free_licenses WHERE user_id=? ORDER BY accepted_ms DESC LIMIT 1',[u.id]);
   const rows=await pool.query('SELECT id,tier,provider_mode,first_status,paid_until_ms,canceled_requested,renewal_stopped,revoked,subscription_id,checkout_url,indie_confirmed_ms,indie_team_size,indie_revenue_cents,indie_ineligible_ms FROM ip_commercial_licenses WHERE user_id=? ORDER BY accepted_ms DESC',[u.id]);
-  res.json({free:!!free,commercial:rows.map((r:any)=>({id:r.id,tier:r.tier,testMode:r.provider_mode==='test',status:r.first_status,paidUntil:Number(r.paid_until_ms),active:commercialActive(r),cancelRequested:!!r.canceled_requested,renewalStopped:!!r.renewal_stopped,renewalSet:!!r.subscription_id,revoked:!!r.revoked,indieIneligible:!!r.indie_ineligible_ms,checkoutUrl:r.checkout_url&&!r.canceled_requested&&['open','pending','authorized'].includes(r.first_status)?checkoutUrl(r.checkout_url):undefined}))});
+  res.json({free:!!free,rulebooks:await rulebookAvailability(),commercial:rows.map((r:any)=>({id:r.id,tier:r.tier,testMode:r.provider_mode==='test',status:r.first_status,paidUntil:Number(r.paid_until_ms),active:commercialActive(r),cancelRequested:!!r.canceled_requested,renewalStopped:!!r.renewal_stopped,renewalSet:!!r.subscription_id,revoked:!!r.revoked,indieIneligible:!!r.indie_ineligible_ms,checkoutUrl:r.checkout_url&&!r.canceled_requested&&['open','pending','authorized'].includes(r.first_status)?checkoutUrl(r.checkout_url):undefined}))});
  }));
  app.post('/api/licenses/free',limiter(10),route(async(req,res)=>{
   const u=await requireUser(req);z.object({termsVersion:z.literal(licenseVersion),accepted:z.literal(true)}).strict().parse(req.body);
   await pool.query('INSERT IGNORE INTO ip_free_licenses(user_id,terms_version,accepted_ms,terms_text) VALUES(?,?,?,?)',[u.id,licenseVersion,Date.now(),licenseTermsText]);res.json({ok:true});
  }));
  app.get('/api/licenses/download',limiter(20),route(async(req,res)=>{
-  const u=await requireUser(req);const [free]=await pool.query('SELECT accepted_ms,terms_version,terms_text FROM ip_free_licenses WHERE user_id=? ORDER BY accepted_ms DESC LIMIT 1',[u.id]);const rows=await pool.query('SELECT * FROM ip_commercial_licenses WHERE user_id=?',[u.id]);const paid=rows.find((r:any)=>commercialActive(r));if(!free&&!paid)throw new AssetError(403,'An accepted license is required');
-  res.attachment('astronivar-core-assets.json').json({...coreAssetPack,grant:paid?{tier:paid.tier,reference:paid.id,validUntil:new Date(Number(paid.paid_until_ms)).toISOString(),termsVersion:paid.terms_version,terms:paid.terms_text}:{tier:'free',termsVersion:free.terms_version,terms:free.terms_text}});
+  const u=await requireUser(req);const grant=await downloadGrant(u.id);
+  res.attachment('astronivar-core-assets.json').json({...coreAssetPack,grant});
+ }));
+ app.get('/api/licenses/rulebook/:language',limiter(20),route(async(req,res)=>{
+  const u=await requireUser(req);await downloadGrant(u.id);
+  const lang=rulebookLanguage(req.params.language),bytes=await readRulebook(lang);
+  res.set('Cache-Control','private, no-store');res.set('X-Content-Type-Options','nosniff');
+  res.attachment(rulebookFiles[lang]).type('application/pdf').send(bytes);
  }));
  app.post('/api/licenses/checkout',limiter(6),route(async(req,res)=>{
   const u=await requireUser(req),b=input.parse(req.body);if(!enabled())throw new AssetError(503,'Commercial licensing checkout is not enabled');

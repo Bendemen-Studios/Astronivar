@@ -1,8 +1,11 @@
-# Astronivar — Campaign Command v0.15.6
+# Astronivar — Campaign Command v0.15.7
 
 Een zelfstandige Nederlandse/Engelse webapp voor een permanente tabletop
 space-opera-campagne, ontworpen voor zelfhosting. Compatibel met elke eigen
 campagnetijdlijn; officiële spelregels blijven extern. Een oorspronkelijk sciencefiction-universum met eigen facties, locaties en catalogus.
+
+## v0.15.7 — Astronivar Core rulebooks
+The licenses page provides English and Dutch PDF downloads for accounts with an accepted Free license or valid commercial license. The PDFs are separately delivered to the owner, not committed to this public repository. Install the two files `Astronivar-Core-Rulebook-EN.pdf` and `Astronivar-Core-Regelboek-NL.pdf` in `/var/lib/astronivar/rulebooks` (or set `ASTRONIVAR_RULEBOOK_DIR` to an absolute private directory). Ensure the PM2 process account can read the files; do not put them inside dist/client or expose that directory through Nginx. Downloads are authenticated and not cached. No database migration is needed. Missing PDFs are shown as unavailable.
 
 ## v0.15.6 — Indie licensing
 Indie Basic EUR 80/year excl. VAT (EUR 96.80 incl.) and Indie Advanced EUR 120/year excl. VAT (EUR 145.20 incl.) use the existing separate Mollie annual license flow. Independent creators or teams of up to five people must declare no more than EUR 5,000 aggregate Core-related revenue (excluding VAT) over any rolling twelve months. Basic requires credit; Advanced waives the contractual credit. Both exclude Nexus and source code and prohibit sublicensing and artificial splitting. Online paid checkout remains for Dutch businesses with an adult representative.

@@ -21,6 +21,8 @@ assert.equal((await req('/licenses/config')).data.indieRevenueCapCents,500000);
 assert.equal((await req('/licenses/config')).data.indieTeamCap,5);
 assert.equal((await req('/licenses/me')).status,401);
 assert.equal((await req('/licenses/download')).status,401);
+assert.equal((await req('/licenses/rulebook/en')).status,401);
+assert.equal((await req('/licenses/rulebook/nl','GET',undefined,player.cookie)).status,403);
 assert.equal((await req('/licenses/download','GET',undefined,player.cookie)).status,403);
 assert.equal((await req('/licenses/free','POST',{termsVersion:'2026-12-22-v2',accepted:false},player.cookie)).status,400);
 assert.equal((await req('/licenses/free','POST',{termsVersion:'wrong',accepted:true},player.cookie)).status,400);
@@ -28,6 +30,7 @@ assert.equal((await req('/licenses/free','POST',{termsVersion:'2026-12-22-v2',ac
 assert.equal((await req('/licenses/free','POST',{termsVersion:'2026-12-22-v2',accepted:true},player.cookie)).status,200);
 assert.equal((await req('/licenses/download','GET',undefined,player.cookie)).data.grant.tier,'free');
 assert.equal((await req('/licenses/me','GET',undefined,player.cookie)).data.free,true);
+assert.equal((await req('/licenses/rulebook/invalid','GET',undefined,player.cookie)).status,404);
 assert.equal((await req('/licenses/:id/cancel'.replace(':id',randomUUID()),'POST',{},player.cookie)).status,404);
 assert.equal((await req('/licenses/admin','GET',undefined,player.cookie)).status,403);
 assert.equal((await req('/licenses/admin','GET',undefined,a.cookie)).status,200);
