@@ -38,3 +38,5 @@
 .legal-footer a,.legal-document a,.cookie-banner a{color:#8fcaff;text-decoration:underline}
 .cookie-banner{position:fixed;z-index:10000;bottom:20px;right:20px;width:min(460px,calc(100vw - 40px));padding:20px;background:#151e30;border:1px solid #51617b;border-radius:12px;box-shadow:0 8px 32px #0008;color:#f0f4fc}
 .cookie-banner h2{font-size:1.1rem;margin:0 0 8px}.cookie-banner p{font-size:.9rem;line-height:1.5}.cookie-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}.cookie-actions button{flex:1}
+
+.render-boundary{display:contents}.render-fallback{margin:12px 0}.render-fallback-full{max-width:640px;margin:12vh auto;padding:24px}

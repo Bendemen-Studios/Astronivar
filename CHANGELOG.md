@@ -1,4 +1,8 @@
 # Changelog
+## 0.15.2 — Navigation resilience
+- Recover from module render errors without losing the sidebar; add per-page retry and overview navigation.
+- Guard missing navigation labels and malformed responses; prevent stale HTML and missing asset fallback.
+
 ## 0.15.1 — Legal, privacy & community safety
 - Free play 16+, subscription purchase 18+ with separate age declarations.
 - Per-session opt-in and withdrawal for voice note taking; connected participants must all consent, physical table consent confirmed by GM.

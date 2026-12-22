@@ -1,8 +1,12 @@
-# Astronivar — Campaign Command v0.15.1
+# Astronivar — Campaign Command v0.15.2
 
 Een zelfstandige Nederlandse/Engelse webapp voor een permanente tabletop
 space-opera-campagne, ontworpen voor zelfhosting. Compatibel met elke eigen
 campagnetijdlijn; officiële spelregels blijven extern. Een oorspronkelijk sciencefiction-universum met eigen facties, locaties en catalogus.
+
+## v0.15.2 — Navigation resilience
+- Isolate rendering failures within each page and the persistent live room; retain navigation with localized retry and recovery.
+- Handle missing labels, empty account names, unavailable browser storage and non-JSON API responses; prevent stale HTML from being cached and missing assets from being served as HTML.
 
 ## v0.15.1 — Legal, privacy & community safety
 - Play from age 16; purchase subscriptions from age 18 (self-declarations, not identity verification).

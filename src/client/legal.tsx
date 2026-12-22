@@ -4,6 +4,7 @@ import {legalPaths,consentLifetime,consentKey,readConsent,type PublicLegalConfig
 import {setAnalytics} from './analytics';
 const names:Record<LegalPath,string>={'/terms':'Terms of Service','/privacy':'Privacy Policy','/disclaimer':'Disclaimer','/imprint':'Imprint','/cookies':'Cookie Policy','/guidelines':'Community Guidelines','/report':'Report & appeal'};
 const nlNames:Record<LegalPath,string>={'/terms':'Gebruiksvoorwaarden','/privacy':'Privacyverklaring','/disclaimer':'Disclaimer','/imprint':'Bedrijfsgegevens','/cookies':'Cookiebeleid','/guidelines':'Communityregels','/report':'Melding & bezwaar'};
+function readLanguage(){try{return document.documentElement.lang==='nl'||localStorage.getItem('lg-language-v2')==='nl';}catch{return document.documentElement.lang==='nl';}}
 function readStored(){try{return readConsent(localStorage.getItem(consentKey));}catch{return null;}}
 function LegalDocument({path,c,nl,settings}:{path:LegalPath;c:PublicLegalConfig;nl:boolean;settings:()=>void}){
  const t=(en:string,du:string)=>nl?du:en;
@@ -30,7 +31,7 @@ function LegalDocument({path,c,nl,settings}:{path:LegalPath;c:PublicLegalConfig;
  </article>;
 }
 export function LegalShell({children}:{children:ReactNode}){
- const [config,setConfig]=useState<PublicLegalConfig|null>(null),[consent,setConsent]=useState(readStored),[open,setOpen]=useState(false),[nl,setNl]=useState(document.documentElement.lang==='nl'||localStorage.getItem('lg-language-v2')==='nl');
+ const [config,setConfig]=useState<PublicLegalConfig|null>(null),[consent,setConsent]=useState(readStored),[open,setOpen]=useState(false),[nl,setNl]=useState(readLanguage);
  const path=legalPaths.find(p=>p===location.pathname.replace(/\/$/,''));
  useEffect(()=>{fetch('/api/config').then(r=>r.ok?r.json():Promise.reject()).then(d=>setConfig(d.legal)).catch(()=>{});const observer=new MutationObserver(()=>setNl(document.documentElement.lang==='nl'));observer.observe(document.documentElement,{attributes:true,attributeFilter:['lang']});return()=>observer.disconnect();},[]);
  useEffect(()=>{if(config&&path!=='/report')setAnalytics(config.ga4,consent==='accept');},[config,consent]);

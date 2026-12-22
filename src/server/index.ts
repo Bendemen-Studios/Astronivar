@@ -200,8 +200,9 @@ app.put('/api/campaigns/:id/player-mode',route(async(req,res)=>{
 registerNoteRoutes(app,{requireUser,campaign,notify,fail:(status,message)=>{throw new HttpError(status,message);}});
 registerStoryRoutes(app,{requireUser,campaign,notify,fail:(status,message)=>{throw new HttpError(status,message);}});
 app.use('/api',(_req,res)=>{res.status(404).json({error:'Not found'});});
-app.use(express.static(resolve('dist/client')));
-app.get('*',(_req,res)=>res.sendFile(resolve('dist/client/index.html')));
+app.use(express.static(resolve('dist/client'),{setHeaders:(res,file)=>{if(file.endsWith('/index.html'))res.setHeader('Cache-Control','no-store');}}));
+app.use('/assets',(_req,res)=>{res.status(404).send('Asset not found; reload the page');});
+app.get('*',(_req,res)=>{res.set('Cache-Control','no-store');res.sendFile(resolve('dist/client/index.html'));});
 app.use((err:any,_req:Request,res:Response,_next:NextFunction)=>{
  if(err instanceof HttpError||err instanceof AssetError||err instanceof GalaxyError){res.status(err.status).json({error:err.message});return;}
  if(err instanceof ZodError){res.status(400).json({error:err.issues.map(i=>i.path.join('.')+': '+i.message).join('; ')});return;}
