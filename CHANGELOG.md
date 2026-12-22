@@ -1,3 +1,9 @@
+# v0.18.0 — Galactic Stations, Colonies & Property
+
+- Campaign/character-owned estates, colonies and stations; daily upkeep, staffing, population, condition, stock, credit ledger and liquidation.
+- UTC daily automation with role/plan checks and revision guards; additive MariaDB migration 030.
+- English/Dutch Core rulebooks 1.1 expanded with holdings, daily economics, GM toolkit and worked examples.
+
 # Changelog
 ## 0.17.1 — Complimentary campaign plans
 - Admin-only campaign gifts, optional expiry, replacement, revocation and audit history.

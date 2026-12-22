@@ -1,4 +1,4 @@
-# Astronivar — Campaign Command v0.17.1
+# Astronivar — Campaign Command v0.18.0
 
 Een zelfstandige Nederlandse/Engelse webapp voor een permanente tabletop
 space-opera-campagne, ontworpen voor zelfhosting. Compatibel met elke eigen
@@ -1007,3 +1007,11 @@ Bij uitval of ongeldige uitvoer blijven de ingebouwde dilemma's beschikbaar.
 Een reeds uitgebrachte stem vergrendelt de keuzes. De spelregels voeren
 uitsluitend de drie vastgelegde effecten uit. Deze AI-aanvragen staan los
 van de limieten voor de notulist.
+
+## v0.18.0 — Galactic Stations, Colonies & Property
+
+Open **Economy → Stations, Colonies & Property**. Construct campaign- or character-owned estates (1,500 credits, planet/moon/station), colonies (6,000, planet/moon) and stations (8,500, station marker). Use the Galaxy map to create a compatible visible location first. Existing industrial businesses remain separate. Construction, staffing, upgrades, repairs, net operating income, stock sales and liquidation use the selected wallet and credit ledger.
+
+Each holding starts at level 1, condition 100%, with no staff. Up to 5 workers per level, maximum level 5; hiring costs 100 credits each. Upgrades cost half the original construction price times current level. Repairs cost 20 per condition point. Daily upkeep is 20 × level + 5 × staff; gross income per worker is 9/10/12 for estates/colonies/stations. One cycle per UTC date, no catch-up; funded cycles produce floor(workers/2) resource units (max 1,000 stock), reduce condition by 1, and add two residents per worker in colonies/stations up to 100/50 per level. Unfunded upkeep costs 10 condition and produces nothing; at zero condition no production until repaired. Sell up to 40 units per UTC day at 26 credits for services or 15 for ore. Liquidation archives the holding, clears stock/staff/residents and returns 40% of construction cost. Limit 100 active holdings per campaign.
+
+Manual mode: the GM runs holdings, optionally enabling daily cycles. Automatic mode: an eligible owner may manage their own active character assets; GM manages shared treasury. Expired automatic access, suspended accounts, missing sites or invalid owners pause scheduler processing. No ownership transfers or cross-campaign property sales in this release. Migration 030 is additive. Core rulebooks release core-1.1 contains the bilingual new rules and is installed via the existing encrypted VPS updater.

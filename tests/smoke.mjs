@@ -59,6 +59,27 @@ assert.equal((await req(cp+'/universe','PUT',{...customDraft,name:'Changed world
 assert.equal((await req(cp+'/universe','PUT',{...customDraft,revision:1},a.cookie)).status,409);
 assert.equal((await req(cp+'/universe','GET',undefined,a.cookie)).data.name,'Changed world');
 assert.equal((await req(cp+'/galaxy/starter','POST',{withRoutes:true},a.cookie)).data.created,3);
+// Galactic holdings: wallet and campaign scope, no duplicate daily cycles.
+const propertyPath=cp+'/property',propertyBefore=await req(propertyPath,'GET',undefined,a.cookie);
+assert.equal(propertyBefore.status,200);
+const site=propertyBefore.data.locations.find(x=>['planet','moon','station'].includes(x.kind));
+assert.ok(site);
+const estate={id:randomUUID(),name:'Core home base',kind:'estate',site:site.id,owner:'treasury'};
+assert.equal((await req(propertyPath,'POST',estate,player.cookie)).status,403);
+assert.equal((await req(path+'/property','POST',{...estate,id:randomUUID()},a.cookie)).status,409);
+assert.equal((await req(propertyPath,'POST',estate,a.cookie)).status,201);
+const estatePath=propertyPath+'/'+estate.id;
+assert.equal((await req(propertyPath,'GET',undefined,a.cookie)).data.accounts.find(x=>x.id==='treasury').balance,3500);
+assert.equal((await req(estatePath,'POST',{action:'staff',workers:5,revision:1},player.cookie)).status,403);
+assert.equal((await req(estatePath,'POST',{action:'staff',workers:5,revision:1},a.cookie)).status,200);
+assert.equal((await req(estatePath,'POST',{action:'staff',workers:0,revision:1},a.cookie)).status,409);
+assert.equal((await req(estatePath,'POST',{action:'cycle',revision:2},a.cookie)).status,200);
+assert.equal((await req(estatePath,'POST',{action:'cycle',revision:3},a.cookie)).status,409);
+const builtEstate=(await req(propertyPath,'GET',undefined,player.cookie)).data.holdings.find(h=>h.id===estate.id);
+assert.equal(builtEstate.canManage,false);assert.equal(builtEstate.state.stock,2);
+assert.equal((await req(estatePath,'POST',{action:'sell',quantity:2,revision:3},a.cookie)).status,200);
+assert.equal((await req(estatePath,'POST',{action:'liquidate',revision:4},a.cookie)).status,200);
+assert.equal((await req(estatePath,'POST',{action:'liquidate',revision:5},a.cookie)).status,409);
 // Complimentary plans are platform-admin-only and do not create or alter payments.
 const grants=cp+'/plan/grants',giftBody={tier:'voyager',durationDays:null,reason:'Private gift reason'};
 assert.equal((await req(grants,'GET',undefined,player.cookie)).status,403);
