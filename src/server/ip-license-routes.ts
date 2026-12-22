@@ -5,8 +5,8 @@ import {pool} from './db.js';
 import {billingEnabled,mollie,providerMode,checkoutUrl} from './mollie.js';
 import {AssetError} from './asset-rules.js';
 import {enqueueMail,mailReady} from './legal-mail.js';
-import {licenseVersion,licenseTermsText,licenseAmount,grossCents,licenseNames,coreAssetPack} from '../shared/ip-licenses.js';
-import {nextYear,anniversaryDate,paymentState,commercialActive,subscriptionMatches} from './ip-license-rules.js';
+import {licenseVersion,licenseTermsText,licenseAmount,grossCents,licenseNames,coreAssetPack,commercialTiers,isIndie,qualifiesForIndie,indieRevenueCapCents,indieTeamCap,type CommercialTier} from '../shared/ip-licenses.js';
+import {nextYear,anniversaryDate,paymentState,commercialActive,subscriptionMatches,indieEligible,blocksCheckout} from './ip-license-rules.js';
 import type {User} from '../shared/model.js';
 import type {PoolConnection} from 'mariadb';
 const route=(fn:(req:Request,res:Response)=>Promise<void>)=>(req:Request,res:Response,next:NextFunction)=>void fn(req,res).catch(next);
@@ -14,7 +14,10 @@ const limiter=(limit:number)=>rateLimit({windowMs:60000,limit,standardHeaders:tr
 const origin=()=>process.env.APP_ORIGIN!.replace(/\/$/,'');
 const enabled=()=>billingEnabled()&&(providerMode()==='test'||(process.env.MOLLIE_ENABLE_IP_LICENSES==='true'&&mailReady()));
 const uuid=z.string().uuid();
-const input=z.object({id:uuid,tier:z.enum(['basic','advanced']),termsVersion:z.literal(licenseVersion),accepted:z.literal(true),adultConfirmed:z.literal(true),businessConfirmed:z.literal(true),renewalConfirmed:z.literal(true),company:z.string().trim().min(2).max(160),address:z.string().trim().min(10).max(255),kvk:z.string().regex(/^\d{8}$/),vat:z.string().trim().toUpperCase().regex(/^NL\d{9}B\d{2}$/)}).strict();
+const input=z.object({id:uuid,tier:z.enum(commercialTiers),termsVersion:z.literal(licenseVersion),accepted:z.literal(true),adultConfirmed:z.literal(true),businessConfirmed:z.literal(true),renewalConfirmed:z.literal(true),company:z.string().trim().min(2).max(160),address:z.string().trim().min(10).max(255),kvk:z.string().regex(/^\d{8}$/),vat:z.string().trim().toUpperCase().regex(/^NL\d{9}B\d{2}$/),indieConfirmed:z.literal(true).optional(),indieTeamSize:z.number().int().optional(),indieRevenueCents:z.number().int().optional()}).strict().superRefine((b,ctx)=>{
+ if(isIndie(b.tier)&&(!b.indieConfirmed||!qualifiesForIndie(b.indieTeamSize,b.indieRevenueCents)))ctx.addIssue({code:z.ZodIssueCode.custom,path:['indieConfirmed'],message:'Indie eligibility requires confirmation, 1–5 team members and at most EUR 5,000 revenue'});
+ if(!isIndie(b.tier)&&(b.indieConfirmed!==undefined||b.indieTeamSize!==undefined||b.indieRevenueCents!==undefined))ctx.addIssue({code:z.ZodIssueCode.custom,message:'Indie declaration is only valid for Indie licenses'});
+});
 async function tx<T>(fn:(db:PoolConnection)=>Promise<T>){const db=await pool.getConnection();try{await db.beginTransaction();const result=await fn(db);await db.commit();return result;}catch(e){await db.rollback();throw e;}finally{db.release();}}
 const pathFor=(r:any)=>'/customers/'+r.customer_id+'/subscriptions';
 const validId=(id:unknown,prefix:string)=>typeof id==='string'&&new RegExp('^'+prefix+'[A-Za-z0-9]+$').test(id);
@@ -41,7 +44,7 @@ async function applyPayment(paymentId:string){
   if(state==='refunded'||state==='charged_back')await db.query('UPDATE ip_commercial_licenses SET revoked=TRUE,canceled_requested=TRUE,next_check_ms=0 WHERE id=?',[r.id]);
   if(paid!==null){
    await db.query('UPDATE ip_commercial_licenses SET paid_until_ms=GREATEST(paid_until_ms,?),next_check_ms=0 WHERE id=?',[nextYear(paid),r.id]);
-   if(r.provider_mode==='live')await enqueueMail(db,'ip-license-paid:'+p.id,r.email,'Astronivar commercial license payment','Payment confirmed: '+licenseNames[r.tier as 'basic'|'advanced']+' EUR '+licenseAmount(r.tier).value+' incl. VAT.\nReference: '+r.id+' / '+p.id+'\nPaid rights until '+new Date(nextYear(paid)).toISOString()+' unless revoked. Manage renewal at '+origin()+'/licenses. For your VAT invoice contact info@bendemen.nl.\n\nAccepted terms:\n'+r.terms_text);
+   if(r.provider_mode==='live')await enqueueMail(db,'ip-license-paid:'+p.id,r.email,'Astronivar commercial license payment','Payment confirmed: '+licenseNames[r.tier as CommercialTier]+' EUR '+licenseAmount(r.tier).value+' incl. VAT.\nReference: '+r.id+' / '+p.id+'\nPaid rights until '+new Date(nextYear(paid)).toISOString()+' unless revoked. Manage renewal at '+origin()+'/licenses. For your VAT invoice contact info@bendemen.nl.\n\nAccepted terms:\n'+r.terms_text);
   }
  });
 }
@@ -49,7 +52,7 @@ async function reconcile(id:string){
  await tx(async db=>{
   const [r]=await db.query('SELECT l.*,s.state AS account_state FROM ip_commercial_licenses l LEFT JOIN user_safety s ON s.user_id=l.user_id WHERE l.id=? FOR UPDATE',[id]);
   if(!r||r.provider_mode!==providerMode())return;
-  if(r.account_state==='erased'||!r.account_state){r.canceled_requested=true;await db.query('UPDATE ip_commercial_licenses SET canceled_requested=TRUE WHERE id=?',[id]);}
+  if(r.account_state==='erased'||!r.account_state||!indieEligible(r)){r.canceled_requested=true;await db.query('UPDATE ip_commercial_licenses SET canceled_requested=TRUE WHERE id=?',[id]);}
   if(r.canceled_requested&&!r.renewal_stopped){
    if(r.customer_id&&!r.payment_id){
     const list=await mollie('/customers/'+r.customer_id+'/payments');
@@ -67,7 +70,7 @@ async function reconcile(id:string){
    await recoverSubscription(db,r);
    if(!r.subscription_id){
     const [first]=await db.query('SELECT paid_ms FROM ip_license_payments WHERE payment_id=? AND status=\'paid\'',[r.payment_id]);if(!first||!first.paid_ms||Number(r.paid_until_ms)<=Date.now())return;
-    const s=await mollie(pathFor(r),'POST',{amount:licenseAmount(r.tier),interval:'12 months',startDate:anniversaryDate(Number(first.paid_ms)),description:'Astronivar '+licenseNames[r.tier as 'basic'|'advanced'],webhookUrl:origin()+'/api/licenses/webhook',metadata:{astronivarLicense:r.id}},r.id+'-annual');
+    const s=await mollie(pathFor(r),'POST',{amount:licenseAmount(r.tier),interval:'12 months',startDate:anniversaryDate(Number(first.paid_ms)),description:'Astronivar '+licenseNames[r.tier as CommercialTier],webhookUrl:origin()+'/api/licenses/webhook',metadata:{astronivarLicense:r.id}},r.id+'-annual');
     if(!subscriptionMatches(s,r)||!validId(s.id,'sub_'))throw Error('Invalid recurring subscription');
     r.subscription_id=s.id;await db.query('UPDATE ip_commercial_licenses SET subscription_id=? WHERE id=?',[s.id,id]);
    }
@@ -75,33 +78,33 @@ async function reconcile(id:string){
   const current=await mollie(pathFor(r)+'/'+r.subscription_id);
   if(!subscriptionMatches(current,r)||current.id!==r.subscription_id)throw Error('Subscription mismatch');
   if(['canceled','completed'].includes(current.status)){await db.query('UPDATE ip_commercial_licenses SET renewal_stopped=TRUE,canceled_requested=TRUE WHERE id=?',[id]);return;}
-  if(r.provider_mode==='live'&&current.nextPaymentDate){const date=Date.parse(current.nextPaymentDate+'T00:00:00Z');if(date-Date.now()<=30*86400000&&date>Date.now())await enqueueMail(db,'ip-license-renewal:'+r.id+':'+current.nextPaymentDate,r.email,'Astronivar annual license renewal','Your license will renew on '+current.nextPaymentDate+' for EUR '+licenseAmount(r.tier).value+' including VAT. Cancel before the renewal at '+origin()+'/licenses.');}
+  if(r.provider_mode==='live'&&current.nextPaymentDate){const date=Date.parse(current.nextPaymentDate+'T00:00:00Z');if(date-Date.now()<=30*86400000&&date>Date.now())await enqueueMail(db,'ip-license-renewal:'+r.id+':'+current.nextPaymentDate,r.email,'Astronivar annual license renewal','Your license will renew on '+current.nextPaymentDate+' for EUR '+licenseAmount(r.tier).value+' including VAT. Cancel before the renewal at '+origin()+'/licenses.'+(isIndie(r.tier)?' Verify you still meet the Indie turnover and team limits. If no longer eligible, report this and upgrade on the licenses page before further commercial use.':''));}
  });
 }
 export function registerIpLicenseWebhook(app:Express){
  app.post('/api/licenses/webhook',limiter(120),express.urlencoded({extended:false,limit:'4kb'}),route(async(req,res)=>{const id=z.string().regex(/^tr_[A-Za-z0-9]+$/).max(64).parse(req.body?.id);await applyPayment(id);res.send('OK');}));
 }
 export function registerIpLicenseRoutes(app:Express,requireUser:(req:Request)=>Promise<User>){
- app.get('/api/licenses/config',(_req,res)=>res.json({enabled:enabled(),testMode:providerMode()==='test'}));
+ app.get('/api/licenses/config',(_req,res)=>res.json({enabled:enabled(),testMode:providerMode()==='test',indieRevenueCapCents,indieTeamCap}));
  app.get('/api/licenses/admin',route(async(req,res)=>{
   const u=await requireUser(req);if(!u.isAdmin)throw new AssetError(403,'Administrator required');
-  const contracts=await pool.query('SELECT id,user_id,tier,terms_version,accepted_ms,company,billing_address,kvk,vat_number,email,amount_cents,provider_mode,customer_id,payment_id,subscription_id,first_status,paid_until_ms,canceled_requested,renewal_stopped,revoked FROM ip_commercial_licenses ORDER BY accepted_ms DESC');
+  const contracts=await pool.query('SELECT id,user_id,tier,terms_version,accepted_ms,company,billing_address,kvk,vat_number,email,amount_cents,provider_mode,customer_id,payment_id,subscription_id,first_status,paid_until_ms,canceled_requested,renewal_stopped,revoked,indie_confirmed_ms,indie_team_size,indie_revenue_cents,indie_ineligible_ms FROM ip_commercial_licenses ORDER BY accepted_ms DESC');
   const payments=await pool.query('SELECT payment_id,license_id,status,paid_ms FROM ip_license_payments ORDER BY paid_ms DESC');
   res.attachment('astronivar-license-administration.json').json({contracts,payments});
  }));
  app.get('/api/licenses/me',route(async(req,res)=>{
   const u=await requireUser(req);
-  const [free]=await pool.query('SELECT accepted_ms FROM ip_free_licenses WHERE user_id=? AND terms_version=?',[u.id,licenseVersion]);
-  const rows=await pool.query('SELECT id,tier,provider_mode,first_status,paid_until_ms,canceled_requested,renewal_stopped,revoked,subscription_id,checkout_url FROM ip_commercial_licenses WHERE user_id=? ORDER BY accepted_ms DESC',[u.id]);
-  res.json({free:!!free,commercial:rows.map((r:any)=>({id:r.id,tier:r.tier,testMode:r.provider_mode==='test',status:r.first_status,paidUntil:Number(r.paid_until_ms),active:commercialActive(r),cancelRequested:!!r.canceled_requested,renewalStopped:!!r.renewal_stopped,renewalSet:!!r.subscription_id,revoked:!!r.revoked,checkoutUrl:r.checkout_url&&!r.canceled_requested&&['open','pending','authorized'].includes(r.first_status)?checkoutUrl(r.checkout_url):undefined}))});
+  const [free]=await pool.query('SELECT accepted_ms,terms_version,terms_text FROM ip_free_licenses WHERE user_id=? ORDER BY accepted_ms DESC LIMIT 1',[u.id]);
+  const rows=await pool.query('SELECT id,tier,provider_mode,first_status,paid_until_ms,canceled_requested,renewal_stopped,revoked,subscription_id,checkout_url,indie_confirmed_ms,indie_team_size,indie_revenue_cents,indie_ineligible_ms FROM ip_commercial_licenses WHERE user_id=? ORDER BY accepted_ms DESC',[u.id]);
+  res.json({free:!!free,commercial:rows.map((r:any)=>({id:r.id,tier:r.tier,testMode:r.provider_mode==='test',status:r.first_status,paidUntil:Number(r.paid_until_ms),active:commercialActive(r),cancelRequested:!!r.canceled_requested,renewalStopped:!!r.renewal_stopped,renewalSet:!!r.subscription_id,revoked:!!r.revoked,indieIneligible:!!r.indie_ineligible_ms,checkoutUrl:r.checkout_url&&!r.canceled_requested&&['open','pending','authorized'].includes(r.first_status)?checkoutUrl(r.checkout_url):undefined}))});
  }));
  app.post('/api/licenses/free',limiter(10),route(async(req,res)=>{
   const u=await requireUser(req);z.object({termsVersion:z.literal(licenseVersion),accepted:z.literal(true)}).strict().parse(req.body);
   await pool.query('INSERT IGNORE INTO ip_free_licenses(user_id,terms_version,accepted_ms,terms_text) VALUES(?,?,?,?)',[u.id,licenseVersion,Date.now(),licenseTermsText]);res.json({ok:true});
  }));
  app.get('/api/licenses/download',limiter(20),route(async(req,res)=>{
-  const u=await requireUser(req);const [free]=await pool.query('SELECT accepted_ms FROM ip_free_licenses WHERE user_id=? AND terms_version=?',[u.id,licenseVersion]);const rows=await pool.query('SELECT * FROM ip_commercial_licenses WHERE user_id=?',[u.id]);const paid=rows.find((r:any)=>commercialActive(r));if(!free&&!paid)throw new AssetError(403,'An accepted license is required');
-  res.attachment('astronivar-core-assets.json').json({...coreAssetPack,grant:paid?{tier:paid.tier,reference:paid.id,validUntil:new Date(Number(paid.paid_until_ms)).toISOString(),terms:paid.terms_text}:{tier:'free',terms:licenseTermsText}});
+  const u=await requireUser(req);const [free]=await pool.query('SELECT accepted_ms,terms_version,terms_text FROM ip_free_licenses WHERE user_id=? ORDER BY accepted_ms DESC LIMIT 1',[u.id]);const rows=await pool.query('SELECT * FROM ip_commercial_licenses WHERE user_id=?',[u.id]);const paid=rows.find((r:any)=>commercialActive(r));if(!free&&!paid)throw new AssetError(403,'An accepted license is required');
+  res.attachment('astronivar-core-assets.json').json({...coreAssetPack,grant:paid?{tier:paid.tier,reference:paid.id,validUntil:new Date(Number(paid.paid_until_ms)).toISOString(),termsVersion:paid.terms_version,terms:paid.terms_text}:{tier:'free',termsVersion:free.terms_version,terms:free.terms_text}});
  }));
  app.post('/api/licenses/checkout',limiter(6),route(async(req,res)=>{
   const u=await requireUser(req),b=input.parse(req.body);if(!enabled())throw new AssetError(503,'Commercial licensing checkout is not enabled');
@@ -109,13 +112,14 @@ export function registerIpLicenseRoutes(app:Express,requireUser:(req:Request)=>P
    await db.query('SELECT id FROM users WHERE id=? FOR UPDATE',[u.id]);
    const rows=await db.query('SELECT * FROM ip_commercial_licenses WHERE user_id=? AND provider_mode=? ORDER BY accepted_ms DESC',[u.id,providerMode()]);
    const existing=rows.find((r:any)=>r.id===b.id);
-   if(existing){if(existing.tier!==b.tier||existing.company!==b.company||existing.billing_address!==b.address||existing.kvk!==b.kvk||existing.vat_number!==b.vat||existing.canceled_requested||!['creating','open','pending','authorized'].includes(existing.first_status))throw new AssetError(409,'This checkout cannot be reused');return;}
-   if(rows.some((r:any)=>!r.revoked&&Number(r.paid_until_ms)>Date.now()||['open','pending','authorized','creating'].includes(r.first_status)||!r.renewal_stopped&&r.first_status==='paid'))throw new AssetError(409,'Manage your existing license or pending checkout first');
-   await db.query('INSERT INTO ip_commercial_licenses(id,user_id,tier,terms_version,terms_text,accepted_ms,company,billing_address,kvk,vat_number,email,amount_cents,provider_mode) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)',[b.id,u.id,b.tier,licenseVersion,licenseTermsText,Date.now(),b.company,b.address,b.kvk,b.vat,u.email,grossCents(b.tier),providerMode()]);
+   if(existing){if(existing.tier!==b.tier||existing.company!==b.company||existing.billing_address!==b.address||existing.kvk!==b.kvk||existing.vat_number!==b.vat||isIndie(b.tier)&&(Number(existing.indie_team_size)!==b.indieTeamSize||Number(existing.indie_revenue_cents)!==b.indieRevenueCents)||existing.canceled_requested||!['creating','open','pending','authorized'].includes(existing.first_status))throw new AssetError(409,'This checkout cannot be reused');return;}
+   if(rows.some((r:any)=>blocksCheckout(r,b.tier)))throw new AssetError(409,'Manage your existing license or pending checkout first');
+   if(isIndie(b.tier)){const [disqualified]=await db.query('SELECT id FROM ip_commercial_licenses WHERE kvk=? AND provider_mode=? AND indie_ineligible_ms IS NOT NULL LIMIT 1',[b.kvk,providerMode()]);if(disqualified)throw new AssetError(409,'This business must choose a standard license; contact Bendemen for eligibility review');}
+   await db.query('INSERT INTO ip_commercial_licenses(id,user_id,tier,terms_version,terms_text,accepted_ms,company,billing_address,kvk,vat_number,email,amount_cents,provider_mode,indie_team_size,indie_revenue_cents,indie_confirmed_ms) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',[b.id,u.id,b.tier,licenseVersion,licenseTermsText,Date.now(),b.company,b.address,b.kvk,b.vat,u.email,grossCents(b.tier),providerMode(),b.indieTeamSize??null,b.indieRevenueCents??null,isIndie(b.tier)?Date.now():null]);
   });
   const url=await tx(async db=>{
    const [r]=await db.query('SELECT * FROM ip_commercial_licenses WHERE id=? AND user_id=? FOR UPDATE',[b.id,u.id]);
-   if(!r||r.canceled_requested||!['creating','open','pending','authorized'].includes(r.first_status))throw new AssetError(409,'Checkout not available');
+   if(!r||r.canceled_requested||!indieEligible(r)||!['creating','open','pending','authorized'].includes(r.first_status))throw new AssetError(409,'Checkout not available');
    if(r.checkout_url&&r.payment_id)return checkoutUrl(r.checkout_url);
    if(!r.customer_id){
     const c=await mollie('/customers','POST',{name:r.company,email:r.email,metadata:{astronivarLicense:r.id}},r.id+'-customer');if(c.mode!==r.provider_mode||!validId(c.id,'cst_'))throw Error('Customer mismatch');
@@ -125,7 +129,7 @@ export function registerIpLicenseRoutes(app:Express,requireUser:(req:Request)=>P
   });
   if(url.startsWith('https://')){res.json({checkoutUrl:url});return;}
   const redirect=await tx(async db=>{
-   const [r]=await db.query('SELECT * FROM ip_commercial_licenses WHERE id=? AND user_id=? FOR UPDATE',[b.id,u.id]);if(!r||r.canceled_requested||!['creating','open','pending','authorized'].includes(r.first_status))throw new AssetError(409,'Checkout not available');
+   const [r]=await db.query('SELECT * FROM ip_commercial_licenses WHERE id=? AND user_id=? FOR UPDATE',[b.id,u.id]);if(!r||r.canceled_requested||!indieEligible(r)||!['creating','open','pending','authorized'].includes(r.first_status))throw new AssetError(409,'Checkout not available');
    if(r.checkout_url&&r.payment_id)return checkoutUrl(r.checkout_url);
    const list=await mollie('/customers/'+r.customer_id+'/payments');
    const found=(list?._embedded?.payments||[]).find((p:any)=>p.metadata?.astronivarLicense===r.id&&p.sequenceType==='first');
@@ -136,6 +140,11 @@ export function registerIpLicenseRoutes(app:Express,requireUser:(req:Request)=>P
    await db.query('UPDATE ip_commercial_licenses SET payment_id=?,checkout_url=?,first_status=? WHERE id=?',[p.id,checkout,p.status,r.id]);return checkout;
   });
   if(!redirect)throw new AssetError(409,'Payment already processed; refresh license status');res.json({checkoutUrl:redirect});
+ }));
+ app.post('/api/licenses/:id/indie-ineligible',limiter(10),route(async(req,res)=>{
+  const u=await requireUser(req),id=uuid.parse(req.params.id);z.object({confirmed:z.literal(true)}).strict().parse(req.body);
+  await tx(async db=>{const [r]=await db.query('SELECT * FROM ip_commercial_licenses WHERE id=? AND user_id=? FOR UPDATE',[id,u.id]);if(!r||!isIndie(r.tier))throw new AssetError(404,'Indie license not found');await db.query('UPDATE ip_commercial_licenses SET indie_ineligible_ms=COALESCE(indie_ineligible_ms,?),canceled_requested=TRUE,next_check_ms=0 WHERE id=?',[Date.now(),id]);});
+  try{await reconcile(id);}catch{/* durable worker retries */}res.json({ok:true});
  }));
  app.post('/api/licenses/:id/cancel',limiter(10),route(async(req,res)=>{
   const u=await requireUser(req),id=uuid.parse(req.params.id);const r=await pool.query('UPDATE ip_commercial_licenses SET canceled_requested=TRUE,next_check_ms=0 WHERE id=? AND user_id=?',[id,u.id]);if(!r.affectedRows){const [row]=await pool.query('SELECT id FROM ip_commercial_licenses WHERE id=? AND user_id=?',[id,u.id]);if(!row)throw new AssetError(404,'License not found');}try{await reconcile(id);}catch{/* durable worker retries */}res.json({ok:true});

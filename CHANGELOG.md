@@ -1,4 +1,9 @@
 # Changelog
+## 0.15.6 — Indie licensing
+- Add Indie Basic (EUR 80/year excl. VAT) and Indie Advanced (EUR 120/year excl. VAT) for independent creators and teams of up to five with EUR 5,000 rolling annual Core-related revenue.
+- Add eligibility declaration, reporting of exceeded limits, cancellation and upgrade path; keep existing contracts and payment prices unchanged.
+- Migration 025 extends the license type enum and stores eligibility declarations.
+
 ## 0.15.5 — Astronivar Core & Nexus licensing
 - Name the d20 system Astronivar Core and the original setting Astronivar Nexus.
 - Add public license page, account acceptance records, gated original starter assets and commercial IP licensing via separate annual Mollie subscriptions.

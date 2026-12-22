@@ -1,0 +1,2 @@
+ALTER TABLE ip_commercial_licenses MODIFY COLUMN tier ENUM('basic','advanced','indie_basic','indie_advanced') NOT NULL;
+ALTER TABLE ip_commercial_licenses ADD COLUMN IF NOT EXISTS indie_team_size TINYINT UNSIGNED NULL, ADD COLUMN IF NOT EXISTS indie_revenue_cents INT UNSIGNED NULL, ADD COLUMN IF NOT EXISTS indie_confirmed_ms BIGINT UNSIGNED NULL, ADD COLUMN IF NOT EXISTS indie_ineligible_ms BIGINT UNSIGNED NULL;

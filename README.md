@@ -1,8 +1,13 @@
-# Astronivar — Campaign Command v0.15.5
+# Astronivar — Campaign Command v0.15.6
 
 Een zelfstandige Nederlandse/Engelse webapp voor een permanente tabletop
 space-opera-campagne, ontworpen voor zelfhosting. Compatibel met elke eigen
 campagnetijdlijn; officiële spelregels blijven extern. Een oorspronkelijk sciencefiction-universum met eigen facties, locaties en catalogus.
+
+## v0.15.6 — Indie licensing
+Indie Basic EUR 80/year excl. VAT (EUR 96.80 incl.) and Indie Advanced EUR 120/year excl. VAT (EUR 145.20 incl.) use the existing separate Mollie annual license flow. Independent creators or teams of up to five people must declare no more than EUR 5,000 aggregate Core-related revenue (excluding VAT) over any rolling twelve months. Basic requires credit; Advanced waives the contractual credit. Both exclude Nexus and source code and prohibit sublicensing and artificial splitting. Online paid checkout remains for Dutch businesses with an adult representative.
+
+Turnover is self-declared; the platform cannot measure external sales. Licensees report loss of eligibility in /licenses; this ends Indie rights, requests cancellation, and enables a full-price standard license after confirmed cancellation. No automatic charge or prorated credit is made. Automated renewal reminders mention the eligibility conditions. Eligibility declaration and report timestamps are included in the admin export. Migration 025 extends existing records without changing previous terms snapshots or payment amounts; existing free acceptances remain valid. Live IP checkout stays separately gated as before.
 
 ## v0.15.5 — Astronivar Core & Nexus licenses
 Astronivar Core is the original d20 rules layer; Astronivar Nexus is Bendemen's original setting and excluded from licenses. /licenses offers a signed-in noncommercial Free License and a downloadable JSON starter pack. Paid commercial IP rights are separate from free play. Basic costs EUR 800/year excl. VAT (EUR 968 incl. Dutch VAT), Advanced EUR 1,200/year excl. VAT (EUR 1,452 incl. Dutch VAT). Only Advanced waives contractual attribution. Dutch business checkout requires company details and explicit annual renewal consent; international licensing is handled manually.
