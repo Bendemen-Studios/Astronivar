@@ -1,4 +1,9 @@
 # Changelog
+## 0.15.8 — Encrypted rulebook release updates
+- Publish encrypted English and Dutch rulebooks with a public encryption key only.
+- VPS setup/update scripts verify and decrypt releases using the separately installed private key.
+- Atomically switch both PDFs; preserve the previous release on verification failure.
+
 ## 0.15.7 — Core rulebooks
 - Add English and Dutch PDF download routes using existing license entitlement checks.
 - PDF contents remain outside the public repository and webroot.

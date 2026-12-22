@@ -1,0 +1,22 @@
+{
+  "format": 1,
+  "algorithm": "RSA-OAEP-SHA256+AES-256-GCM",
+  "version": "core-1.0",
+  "keyFingerprint": "a451463ff73a0a92b0be6b76eb60d37ea3aa32738afcd960255f6156b3ce9e1d",
+  "files": {
+    "en": {
+      "bytes": 129654,
+      "parts": 8,
+      "nonce": "iilcRHdiyEX2KQ7g",
+      "tag": "V/tg1K82Ldq783kYigZZFw==",
+      "wrappedKey": "mA6GILpKYI+GoV3eviLfzjVVUtC+JIr5KEpV6fHjJbAEGCoFSJyX+Sdh1uisO5JSd2SRRaEQuAr2wqbTyhQSHwIYGfD3/VC7EIYhAJuDy94X/X7LkO9YvmbyqSgx8UCqSyuuCvmSMphlsjtzVZ3YkmL8aMGPdTGz+Eh3qgOkuSp1VoJNPMRLwXT9o9yrkO4qqtpP0wywXO08DwUQjyrwwmu45uJbxbXw8Cbo870vwcOvMs5ox5LbsBgWV6ceufN6kql7qIxVpR7m3mETEkVrVmjjSAYQvs728lZK0N3NE3fHgSC9D34+HZBjRi48Isidot0ZQmg9DGAMJERHlTFyIdboLz6/FNOJ2LKHsr04Z7qcwy5cpI09IhJX5/0TspEamxrOqU3PZ1QpQlRZDa/F6O98jO+Raz8haPAewL7Y1/oEIjVvY5ahRkAtmGHXPb4PzokiJzOWpaMEjYnw2FVeXr7Khx4jJ/kAoLobH8Y+ZJGAs/IluJd7ftHN9kugn6mR"
+    },
+    "nl": {
+      "bytes": 106168,
+      "parts": 6,
+      "nonce": "9DMBdD3C8tHo1YTl",
+      "tag": "WL3gLVvqTKo9rks90er0xQ==",
+      "wrappedKey": "6Myb9062T+aiMpBaZs6xM2hUaFOP6KrE49z69gSwzIgRI68L8MAMgJpQfKY6OuYB/33J5WCBiSusPl/MHQcf1sAwkU3s2Nfut2rRuTTO3Sm1Bxub72MagHYbCMPtRky+AGYdeQYFQxo7IEFkr1U+5VfOzXW1OZPnLzAWaLJy73YCy9DrY6e6i7Fdi7y2ZnKDEDoQibcyppf9dA7oHxea5YpEVrMVMojBieqeu978hOEFvnYNQnwk3d1mMNCoO0dGeO4IduqURktjSCQy/ls2AqMFKO3/8fdjFWhZpkesSaJcbcxg4WGCXvqqqHIRbG+XbgPE8mx/LXshSDXDTL5smJGaeFLN3PthfOTIXKaovknEmxDDYSFgrEtxYg8w9fXN4nDbvICuB2qI+GcyIBsb7QxW/jSYjOnes5ueh5tKUe0ppASyVtY2ZGT0KLp7MW7vQMuj2znstyXK+I5Y0H+9yD6KXXkAAZFH5xRUYp9uNPn/ZwCNY8jr0V2pODxFUgFM"
+    }
+  }
+}

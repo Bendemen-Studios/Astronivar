@@ -7,3 +7,8 @@ backups/
 # Copyrighted licensor deliverables stay outside the public Git repository.
 *.pdf
 private-rulebooks/
+
+# Never commit private decryption keys. The release public key is explicitly allowed.
+*.pem
+!deploy/rulebooks/public.pem
+*.key

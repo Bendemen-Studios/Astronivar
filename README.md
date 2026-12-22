@@ -1,8 +1,15 @@
-# Astronivar — Campaign Command v0.15.7
+# Astronivar — Campaign Command v0.15.8
 
 Een zelfstandige Nederlandse/Engelse webapp voor een permanente tabletop
 space-opera-campagne, ontworpen voor zelfhosting. Compatibel met elke eigen
 campagnetijdlijn; officiële spelregels blijven extern. Een oorspronkelijk sciencefiction-universum met eigen facties, locaties en catalogus.
+
+## v0.15.8 — Automatic encrypted rulebook updates
+The public repository contains only encrypted rulebook payloads (RSA-OAEP SHA-256 wraps a random AES-256-GCM key per PDF). The private recipient key is delivered separately, never committed. Install it once as `/etc/astronivar/rulebooks-private.pem` with owner-only permissions (0600); keep a secure offline backup. Use `ASTRONIVAR_RULEBOOK_KEY_FILE` for a different absolute key path. `ASTRONIVAR_RULEBOOK_DIR` must be a non-webroot absolute directory, readable by the PM2 app account. Run `bash deploy/update-vps.sh`. On the first transition from v0.15.7, also run `node --env-file-if-exists=.env deploy/rulebooks.mjs install` once because the previous version of the script may already be running. Subsequent VPS updates install the encrypted release automatically.
+
+Both books are authenticated before any switch. The previous PDFs remain if decryption fails; the application restarts even if the PDF step fails. A missing key produces a warning and leaves manually installed PDFs intact. Installed releases live in private `versions/` folders and a single atomic `current` pointer selects the active pair; older versions are retained for rollback. The server falls back to the manually installed v0.15.7 files only when no release pointer exists.
+
+To publish a new edition, run `node deploy/rulebooks.mjs pack core-1.1 /private/EN.pdf /private/NL.pdf` from the repository. Commit the encrypted manifest and chunks only, including removals of obsolete chunks. The checked-in public key is all the packer needs. The private key is not required for packaging. This protects the raw PDFs from public GitHub access, but an authorized person can still redistribute downloaded files; it is not DRM. Treat the main branch as trusted deployment code. Never publish the private key or expose the private PDF directory through your webserver.
 
 ## v0.15.7 — Astronivar Core rulebooks
 The licenses page provides English and Dutch PDF downloads for accounts with an accepted Free license or valid commercial license. The PDFs are separately delivered to the owner, not committed to this public repository. Install the two files `Astronivar-Core-Rulebook-EN.pdf` and `Astronivar-Core-Regelboek-NL.pdf` in `/var/lib/astronivar/rulebooks` (or set `ASTRONIVAR_RULEBOOK_DIR` to an absolute private directory). Ensure the PM2 process account can read the files; do not put them inside dist/client or expose that directory through Nginx. Downloads are authenticated and not cached. No database migration is needed. Missing PDFs are shown as unavailable.

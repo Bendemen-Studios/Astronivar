@@ -12,5 +12,9 @@ node deploy/backup.mjs
 git merge --ff-only "$target"
 npm ci --include=dev
 npm run build
+# A failed or missing book release must not leave the application offline.
+rulebook_status=0
+node --env-file-if-exists=.env deploy/rulebooks.mjs install || rulebook_status=$?
 pm2 restart "$process_name" --update-env
 pm2 save
+if [[ "$rulebook_status" -ne 0 ]]; then echo "Application updated; rulebook update failed. Previous PDFs remain available. Check the key and package."; exit "$rulebook_status"; fi
