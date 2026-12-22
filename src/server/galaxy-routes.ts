@@ -1,3 +1,4 @@
+import {seedAtlas} from './atlas-seed.js';
 import {canBridgePilot,newOperations} from './ship-operations-rules.js';
 import type {ShipOperations} from '../shared/ship-operations.js';
 import type {Sheet} from '../shared/model.js';
@@ -10,7 +11,7 @@ import {randomUUID,randomInt} from 'node:crypto';
 import {z} from 'zod';
 import {pool} from './db.js';
 import {canManage,canPlay,type Campaign,type User,type GalaxyLocation,type GalaxyRoute,type Ship,type ShipDraft,type ShipEvent,type GalaxyData} from '../shared/model.js';
-import {GalaxyError,locationSchema,routeSchema,shipSchema,revisionSchema,starterLocations,starterRoutes,coreAtlas,routeEndpoints,travelOutcome,canTravelShip} from './galaxy-rules.js';
+import {GalaxyError,locationSchema,routeSchema,shipSchema,revisionSchema,routeEndpoints,travelOutcome,canTravelShip} from './galaxy-rules.js';
 type Context={requireUser:(req:Request)=>Promise<User>;campaign:(u:User,id:string)=>Promise<Campaign>;notify:(id:string,privateToGm?:boolean,ownerId?:string|null)=>Promise<void>;fail:(status:number,message:string)=>never};
 const query=(sql:string,args:unknown[]=[])=>pool.query(sql,args);
 const route=(fn:(req:Request,res:Response)=>Promise<void>)=>(req:Request,res:Response,next:NextFunction)=>void fn(req,res).catch(next);
@@ -63,18 +64,7 @@ export function registerGalaxyRoutes(app:Express,ctx:Context){
  const gmGuard=async(req:Request)=>{const v=await guard(req);if(!canManage(v.c.role))ctx.fail(403,'Insufficient permissions');return v;};
  app.get(path+'/galaxy',route(async(req,res)=>{const {c}=await guard(req);res.json(await world(c));}));
  app.post(path+'/galaxy/starter',route(async(req,res)=>{
-  const {c}=await gmGuard(req),body=z.object({withRoutes:z.boolean().default(false)}).strict().parse(req.body??{});const count=await tx(c.id,async conn=>{
-   const atlas=c.universeKind==='custom'?coreAtlas(c.location):{locations:starterLocations,routes:starterRoutes};
-   let n=0,links=0;for(const l of atlas.locations){
-    const r=await conn.query('INSERT IGNORE INTO galaxy_locations(id,campaign_id,name,kind,region,x,y,description,hidden,archived) VALUES (?,?,?,?,?,?,?,?,?,?)',[randomUUID(),c.id,l.name,l.kind,l.region,l.x,l.y,l.description,l.hidden,l.archived]);n+=Number(r.affectedRows);
-   }
-   if(body.withRoutes){
-    const rows=await conn.query('SELECT id,name FROM galaxy_locations WHERE campaign_id=? AND hidden=FALSE AND archived=FALSE',[c.id]),ids=new Map<string,string>(rows.map((r:any)=>[r.name.toLowerCase(),r.id]));
-    for(const r of atlas.routes){const a=ids.get(r.a.toLowerCase()),b=ids.get(r.b.toLowerCase());if(!a||!b)continue;const [origin,dest]=routeEndpoints(a,b);
-     const result=await conn.query('INSERT IGNORE INTO galaxy_routes(id,campaign_id,origin_id,destination_id,name,hours,fuel_cost,hidden,active) VALUES (?,?,?,?,?,?,?,FALSE,TRUE)',[randomUUID(),c.id,origin,dest,r.a+' – '+r.b,r.hours,r.fuelCost]);links+=Number(result.affectedRows);
-    }
-   }return {created:n,routesCreated:links};
-  });await ctx.notify(c.id);res.json(count);
+  const {c}=await gmGuard(req),body=z.object({withRoutes:z.boolean().default(false)}).strict().parse(req.body??{});const count=await tx(c.id,async conn=>{const [current]=await conn.query('SELECT location FROM campaigns WHERE id=?',[c.id]);return seedAtlas(conn,c.id,current.location,body.withRoutes);});await ctx.notify(c.id);res.json(count);
  }));
  app.post(path+'/galaxy/locations',route(async(req,res)=>{
   const {c}=await gmGuard(req),b=locationSchema.parse(req.body),id=randomUUID();

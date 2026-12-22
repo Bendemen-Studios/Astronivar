@@ -1,3 +1,4 @@
+import {seedAtlas,seedEmptyAtlases} from './atlas-seed.js';
 import {registerProperty,startProperty} from './property-routes.js';
 import {registerToolkit} from './toolkit.js';
 import {registerIpLicenseRoutes,registerIpLicenseWebhook,startIpLicenses} from './ip-license-routes.js';
@@ -140,7 +141,7 @@ app.get('/api/campaigns',route(async(req,res)=>{const u=await requireUser(req);c
 async function event(id:string,u:User,message:string,priv=false){await query('INSERT INTO campaign_events(id,campaign_id,actor_id,message,private_to_gm) VALUES (?,?,?,?,?)',[randomUUID(),id,u.id,message,priv]);}
 app.post('/api/campaigns',route(async(req,res)=>{
  const u=await requireUser(req),b=campaignSchema.extend({universe:universeCreationSchema.default({kind:'nexus'})}).parse(req.body),id=randomUUID(),conn=await pool.getConnection();
- try{await conn.beginTransaction();await conn.query('INSERT INTO campaigns(id,name,description,era,galaxy_date,location,chapter,treasury,created_by) VALUES (?,?,?,?,?,?,?,?,?)',[id,b.name,b.description,b.era,b.galaxyDate,b.location,b.chapter,b.treasury,u.id]);await conn.query('INSERT INTO campaign_members VALUES (?,?,?)',[id,u.id,'gm']);await conn.query('INSERT INTO campaign_settings(campaign_id) VALUES(?)',[id]);if(b.universe.kind==='custom')await conn.query('UPDATE campaigns SET universe_kind=?,universe_name=?,universe_premise=?,universe_technology=?,universe_tone=? WHERE id=?',['custom',b.universe.name,b.universe.premise,b.universe.technology,b.universe.tone,id]);for(const faction of initialFactions(b.universe.kind))await conn.query("INSERT INTO story_entries(id,campaign_id,kind,visible,data) VALUES(?,?,'factions',TRUE,?)",[randomUUID(),id,JSON.stringify({...newStory(),...faction,visible:true,status:'active'})]);if(b.treasury>0)await conn.query("INSERT INTO credit_transactions(campaign_id,request_id,actor_id,kind,to_ref,to_name,amount,to_balance,note) VALUES (?,?,?,'opening','treasury','Campaign treasury',?,?,'Opening balance')",[id,id,u.id,b.treasury,b.treasury]);await conn.query('INSERT INTO campaign_events(id,campaign_id,actor_id,message) VALUES (?,?,?,?)',[randomUUID(),id,u.id,'Campaign created']);await conn.commit();}catch(e){await conn.rollback();throw e;}finally{conn.release();}
+ try{await conn.beginTransaction();await conn.query('INSERT INTO campaigns(id,name,description,era,galaxy_date,location,chapter,treasury,created_by) VALUES (?,?,?,?,?,?,?,?,?)',[id,b.name,b.description,b.era,b.galaxyDate,b.location,b.chapter,b.treasury,u.id]);await conn.query('INSERT INTO campaign_members VALUES (?,?,?)',[id,u.id,'gm']);await conn.query('INSERT INTO campaign_settings(campaign_id) VALUES(?)',[id]);if(b.universe.kind==='custom')await conn.query('UPDATE campaigns SET universe_kind=?,universe_name=?,universe_premise=?,universe_technology=?,universe_tone=? WHERE id=?',['custom',b.universe.name,b.universe.premise,b.universe.technology,b.universe.tone,id]);for(const faction of initialFactions(b.universe.kind))await conn.query("INSERT INTO story_entries(id,campaign_id,kind,visible,data) VALUES(?,?,'factions',TRUE,?)",[randomUUID(),id,JSON.stringify({...newStory(),...faction,visible:true,status:'active'})]);if(b.treasury>0)await conn.query("INSERT INTO credit_transactions(campaign_id,request_id,actor_id,kind,to_ref,to_name,amount,to_balance,note) VALUES (?,?,?,'opening','treasury','Campaign treasury',?,?,'Opening balance')",[id,id,u.id,b.treasury,b.treasury]);await conn.query('INSERT INTO campaign_events(id,campaign_id,actor_id,message) VALUES (?,?,?,?)',[randomUUID(),id,u.id,'Campaign created']);await seedAtlas(conn,id,b.location);await conn.commit();}catch(e){await conn.rollback();throw e;}finally{conn.release();}
  res.status(201).json(await campaign(u,id));
 }));
 app.get('/api/campaigns/:id',route(async(req,res)=>{
@@ -241,6 +242,7 @@ app.use((err:any,_req:Request,res:Response,_next:NextFunction)=>{
  console.error(err);res.status(500).json({error:'Internal server error'});
 });
 await migrate();
+await seedEmptyAtlases();
 await sanitizeLegacyNotes();
 await purgeExpiredNotes();
 const noteRetention=setInterval(()=>void purgeExpiredNotes().catch(console.error),3600000);noteRetention.unref();

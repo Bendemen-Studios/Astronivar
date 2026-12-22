@@ -26,26 +26,5 @@ export function travelOutcome(current:string|null,route:{originId:string;destina
  if(fuel<route.fuelCost)throw new GalaxyError(400,'Insufficient fuel');
  return {destination:current===route.originId?route.destinationId:route.originId,fuel:fuel-route.fuelCost};
 }
-// A user-editable schematic starter atlas, not exact or canonical coordinates.
-export const starterLocations:LocationDraft[]=[
- ['Nexara',460,430],['Meridian Prime',535,405],['Ilyon',425,355],['Asteris',570,620],['Cinderreach',775,735],
- ['Veyra Station',780,420],['Korran',650,280],['Veridia',665,455],['Nimbus Reach',250,685],['Cryova',195,790],
- ['Mirehaven',380,795],['Outer Drift',145,550]
-].map(([name,x,y])=>({name:String(name),x:Number(x),y:Number(y),kind:name==='Outer Drift'?'system':name==='Veyra Station'?'station':'planet',region:'',description:'',hidden:false,archived:false}) as LocationDraft);
-// Optional example links, with original game-master-adjustable durations/costs.
-export const starterRoutes:{a:string;b:string;hours:number;fuelCost:number}[]=[
- {a:'Nexara',b:'Meridian Prime',hours:4,fuelCost:2},{a:'Nexara',b:'Ilyon',hours:5,fuelCost:2},
- {a:'Meridian Prime',b:'Asteris',hours:12,fuelCost:4},{a:'Meridian Prime',b:'Veridia',hours:8,fuelCost:3},
- {a:'Veridia',b:'Veyra Station',hours:10,fuelCost:3},{a:'Veridia',b:'Korran',hours:7,fuelCost:2},
- {a:'Asteris',b:'Cinderreach',hours:9,fuelCost:3},{a:'Asteris',b:'Mirehaven',hours:11,fuelCost:3},
- {a:'Mirehaven',b:'Cryova',hours:9,fuelCost:2},{a:'Cryova',b:'Nimbus Reach',hours:6,fuelCost:2},
- {a:'Nimbus Reach',b:'Outer Drift',hours:8,fuelCost:3},{a:'Ilyon',b:'Outer Drift',hours:18,fuelCost:5},
- {a:'Cinderreach',b:'Veyra Station',hours:16,fuelCost:5}
-];
-
-// Neutral, editable starting points for Core campaigns.
-export function coreAtlas(start:string){
- const names=[start,...['Frontier outpost','Uncharted system','Transit hub'].filter(n=>n.toLowerCase()!==start.toLowerCase())].slice(0,3);
- const locations:LocationDraft[]=names.map((name,i)=>({name,x:[430,650,250][i],y:[430,270,650][i],kind:i===2?'system':'station',region:'',description:'',hidden:false,archived:false}));
- return {locations,routes:names.slice(1).map((b,i)=>({a:names[0],b,hours:8+i*4,fuelCost:2+i}))};
-}
+// Keep existing public exports for consumers; both settings use the shared original geography.
+export {atlasLocations as starterLocations,atlasRoutes as starterRoutes,defaultAtlas as coreAtlas} from '../shared/atlas.js';

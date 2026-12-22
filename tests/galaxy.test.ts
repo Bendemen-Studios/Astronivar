@@ -7,9 +7,9 @@ const a='a6648439-27c9-4134-a656-88c84ae3279b',b='b6648439-27c9-4134-a656-88c84a
 const loc=(id:string,archived=false):GalaxyLocation=>({id,name:id,kind:'planet',region:'',x:300,y:200,description:'',hidden:false,archived,revision:1});
 const line=(id:string,originId:string,destinationId:string,hours:number,fuelCost:number,active=true):GalaxyRoute=>({id,name:id,originId,destinationId,hours,fuelCost,active,hidden:false,revision:1});
 test('location and schematic starter map schema',()=>{
- assert.equal(starterLocations.length,12);assert.equal(new Set(starterLocations.map(l=>l.name)).size,12);
+ assert.equal(starterLocations.length,60);assert.equal(new Set(starterLocations.map(l=>l.name)).size,60);
  for(const l of starterLocations)assert.ok(locationSchema.safeParse(l).success);
- const names=new Set(starterLocations.map(l=>l.name));assert.equal(starterRoutes.length,13);assert.ok(starterRoutes.every(r=>names.has(r.a)&&names.has(r.b)&&r.a!==r.b&&r.hours>0&&r.fuelCost>=0));
+ const names=new Set(starterLocations.map(l=>l.name));assert.equal(starterRoutes.length,74);assert.ok(starterRoutes.every(r=>names.has(r.a)&&names.has(r.b)&&r.a!==r.b&&r.hours>0&&r.fuelCost>=0));
  assert.ok(!locationSchema.safeParse({...starterLocations[0],x:1001}).success);
 });
 test('routes normalize endpoints and forbid self-connections',()=>{

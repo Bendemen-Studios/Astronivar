@@ -58,7 +58,9 @@ assert.equal((await req(path+'/universe','PUT',{...customDraft,revision:1},a.coo
 assert.equal((await req(cp+'/universe','PUT',{...customDraft,name:'Changed world',revision:1},a.cookie)).status,200);
 assert.equal((await req(cp+'/universe','PUT',{...customDraft,revision:1},a.cookie)).status,409);
 assert.equal((await req(cp+'/universe','GET',undefined,a.cookie)).data.name,'Changed world');
-assert.equal((await req(cp+'/galaxy/starter','POST',{withRoutes:true},a.cookie)).data.created,3);
+const initialCoreMap=(await req(cp+'/galaxy','GET',undefined,player.cookie)).data;assert.equal(initialCoreMap.locations.length,61);assert.equal(initialCoreMap.routes.length,75);assert.ok(initialCoreMap.locations.some(l=>l.name===body.location));
+assert.deepEqual((await req(cp+'/galaxy/starter','POST',{withRoutes:true},a.cookie)).data,{created:0,routesCreated:0});
+assert.equal((await req(cp+'/galaxy/starter','POST',{withRoutes:true},player.cookie)).status,403);
 // Galactic holdings: wallet and campaign scope, no duplicate daily cycles.
 const propertyPath=cp+'/property',propertyBefore=await req(propertyPath,'GET',undefined,a.cookie);
 assert.equal(propertyBefore.status,200);
@@ -188,7 +190,11 @@ assert.equal(secretItem.status,201);
 assert.ok(!(await req(path+'/inventory','GET',undefined,player.cookie)).data.items.some(x=>x.id===secretItem.data.id));
 assert.equal((await req(path+'/inventory/'+secretItem.data.id+'/action','POST',{action:'consume',amount:1,revision:1},player.cookie)).status,403);
 
-const seed=await req(path+'/galaxy/starter','POST',{withRoutes:true},a.cookie);assert.equal(seed.status,200);assert.equal(seed.data.created,12);assert.equal(seed.data.routesCreated,13);
+const initialMap=(await req(path+'/galaxy','GET',undefined,a.cookie)).data;assert.equal(initialMap.locations.length,61);assert.equal(initialMap.routes.length,75);
+const existingSite=initialMap.locations.find(l=>l.name==='Nexara');const {id:existingSiteId,revision:existingRevision,...existingDraft}=existingSite;
+assert.equal((await req(path+'/galaxy/locations/'+existingSiteId,'PATCH',{location:{...existingDraft,description:'My own lore',hidden:true},revision:existingRevision},a.cookie)).status,200);
+const seed=await req(path+'/galaxy/starter','POST',{withRoutes:true},a.cookie);assert.equal(seed.status,200);assert.equal(seed.data.created,0);assert.equal(seed.data.routesCreated,0);
+const retained=(await req(path+'/galaxy','GET',undefined,a.cookie)).data.locations.find(l=>l.id===existingSiteId);assert.equal(retained.description,'My own lore');assert.equal(retained.hidden,true);
 const repeated=await req(path+'/galaxy/starter','POST',{withRoutes:true},a.cookie);assert.equal(repeated.data.created,0);assert.equal(repeated.data.routesCreated,0);
 const place={name:'Test location',kind:'station',region:'Test sector',x:200,y:300,description:'',hidden:false,archived:false};
 const aa=await req(path+'/galaxy/locations','POST',{...place,name:'Test departure'},a.cookie),bb=await req(path+'/galaxy/locations','POST',{...place,name:'Test arrival'},a.cookie),secretLoc=await req(path+'/galaxy/locations','POST',{...place,name:'Secret base',hidden:true},a.cookie);
@@ -439,7 +445,7 @@ assert.equal((await req('/community-event/public')).status,200);
 assert.equal((await req('/community-event')).status,401);
 assert.equal((await req('/community-event','GET',undefined,player3.cookie)).status,200);
 // Galactic World: fog, ownership, paid-only generation, revision and shared position boundaries.
-const wpLoc=await req(path+'/galaxy/locations','POST',{...place,name:body.location},a.cookie);assert.equal(wpLoc.status,201);
+const wpLoc={data:(await req(path+'/galaxy','GET',undefined,a.cookie)).data.locations.find(l=>l.name===body.location)};assert.ok(wpLoc.data);
 const wp=path+'/world/'+wpLoc.data.id;
 assert.equal((await req(wp+'/generate','POST',{},player.cookie)).status,403);
 assert.equal((await req(wp+'/generate','POST',{},a.cookie)).status,201);
@@ -494,7 +500,7 @@ const ownContribution={action:'contribute',id:e.id,shipId:surveyShip.data.id,cha
 assert.equal((await req(exp,'POST',ownContribution,player.cookie)).status,200);
 assert.equal((await req(exp,'POST',ownContribution,player.cookie)).status,409);
 assert.equal((await req(partnerExp,'POST',ownContribution,player3.cookie)).status,403);
-const partnerLoc=await req(otherPath+'/galaxy/locations','POST',{...place,name:body.location},player3.cookie);assert.equal(partnerLoc.status,201);
+const partnerLoc={data:(await req(otherPath+'/galaxy','GET',undefined,player3.cookie)).data.locations.find(l=>l.name===body.location)};assert.ok(partnerLoc.data);
 const partnerChar=await req(otherPath+'/characters','POST',{...char,ownerId:player3.data.id,name:'Partner crew'},player3.cookie);assert.equal(partnerChar.status,201);
 const partnerShip=await req(otherPath+'/ships','POST',{...shipBody,name:'Partner ship',ownerCharacterId:partnerChar.data.id,locationId:partnerLoc.data.id,crew:[]},player3.cookie);assert.equal(partnerShip.status,201);
 assert.equal((await req(partnerExp,'POST',{...ownContribution,shipId:partnerShip.data.id,characterId:partnerChar.data.id},player3.cookie)).status,200);

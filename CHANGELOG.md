@@ -1,3 +1,9 @@
+# v0.18.1 — Astronivar Galactic Atlas
+
+- 60 editable original default locations and 74 routes for Nexus and custom campaigns, plus campaign-specific start.
+- Automatic seed on new campaigns and existing empty maps; additive GM import for populated maps.
+- Region/type/search filters, compact map labels, bundled catalog originality regression test.
+
 # v0.18.0 — Galactic Stations, Colonies & Property
 
 - Campaign/character-owned estates, colonies and stations; daily upkeep, staffing, population, condition, stock, credit ledger and liquidation.

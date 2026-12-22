@@ -24,8 +24,8 @@ test('custom profile and roleplay content stay neutral',()=>{
  assert.equal(shareSetting('nexus','custom'),false);
  assert.equal(shareSetting('custom','custom'),true);
  const atlas=coreAtlas('Frontier outpost');
- assert.equal(atlas.locations.length,3);assert.equal(new Set(atlas.locations.map(l=>l.name.toLowerCase())).size,3);
- assert.equal(atlas.routes.length,2);
+ assert.equal(atlas.locations.length,61);assert.equal(new Set(atlas.locations.map(l=>l.name.toLowerCase())).size,61);
+ assert.equal(atlas.routes.length,75);
  assert.ok(atlas.routes.every(r=>atlas.locations.some(l=>l.name===r.a)&&atlas.locations.some(l=>l.name===r.b)));
  for(let chapter=1;chapter<=4;chapter++)assert.doesNotMatch(JSON.stringify(createEvent('test',chapter,Date.now(),undefined,true)),/Petrovski|resistance frequency/i);
  assert.doesNotMatch(JSON.stringify(coreCatalog),/Veyra|Concord|Hearthward|Meridian|Aster|Galax G-|Drift D-/i);

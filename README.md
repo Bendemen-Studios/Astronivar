@@ -1,8 +1,11 @@
-# Astronivar — Campaign Command v0.18.0
+# Astronivar — Campaign Command v0.18.1
 
 Een zelfstandige Nederlandse/Engelse webapp voor een permanente tabletop
 space-opera-campagne, ontworpen voor zelfhosting. Compatibel met elke eigen
 campagnetijdlijn; officiële spelregels blijven extern. Een oorspronkelijk sciencefiction-universum met eigen facties, locaties en catalogus.
+
+## v0.18.1 — Astronivar Galactic Atlas
+Both Nexus and custom campaigns automatically receive an original editable map with 60 named locations across six regions (25 planets, 10 moons, 13 stations, 7 systems, 5 other sites) and 74 bidirectional travel routes. A distinct campaign starting name adds one location and connecting route. Custom campaigns still retain their own lore and factions and never automatically enter Nexus multiplayer. Existing empty maps are seeded at startup; populated maps are preserved and GMs can use **Galaxy map → Add default atlas** to add missing names/routes without overwriting existing records. Existing hidden or archived locations are not revealed. Search, region/type filters and compact map labels keep large maps usable. The bundled ship, vehicle and item templates are original, with no imported external franchise data; user imports remain campaign-local and must be owned or lawfully licensed. The map is a platform feature and does not change Core licensing or the encrypted PDF release.
 
 ## v0.17.1 — Complimentary campaign plans
 Platform administrators can select any campaign and use Campaign Management → Game mode & invites → Complimentary campaign plan to grant a paid tier without a Mollie transaction. Choose unlimited duration or a fixed term, replace or revoke the grant, and review the audit history. Existing verified paid entitlements are never lowered by a grant; the higher of the active gift and actual paid tier applies. On expiry or revocation, the campaign falls back to its paid tier or Free. No characters or campaign data are deleted; automatic mode pauses if no eligible tier remains. Existing paid subscriptions and pending checkouts are not cancelled automatically. Migration 029 is additive.
