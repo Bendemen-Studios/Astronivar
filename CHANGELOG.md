@@ -1,4 +1,10 @@
 # Changelog
+## 0.15.4 — Free play and optional donations
+- All campaigns have free access to manual and automatic modes and unlimited player seats. Manual GM and technical limits still apply.
+- Disable subscription checkout and new recurring payments. Add durable automatic Mollie cancellation queue for existing subscriptions.
+- Add public optional one-off Mollie donations, adult self-declaration, verified payment status and admin totals.
+- Additive migration 023 retains billing history.
+
 ## 0.15.3 — JSX runtime hotfix
 - Fix `React is not defined` in the production bundle by explicitly selecting the automatic JSX runtime in Vite.
 - Verify the production bundle does not emit bare classic JSX React references.

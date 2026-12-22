@@ -1,8 +1,15 @@
-# Astronivar — Campaign Command v0.15.3
+# Astronivar — Campaign Command v0.15.4
 
 Een zelfstandige Nederlandse/Engelse webapp voor een permanente tabletop
 space-opera-campagne, ontworpen voor zelfhosting. Compatibel met elke eigen
 campagnetijdlijn; officiële spelregels blijven extern. Een oorspronkelijk sciencefiction-universum met eigen facties, locaties en catalogus.
+
+## v0.15.4 — Free play & optional donations
+All game features are free with no subscription-based player cap. Manual mode still requires one GM and the voice room retains its technical connection limit. No new subscription checkout or recurring subscriptions are created.
+
+Existing subscriptions are queued for cancellation through Mollie after upgrade. Keep the matching original Mollie API key and HTTPS APP_ORIGIN configured until **Accounts → Donations & legacy subscriptions** reports zero pending cancellations; verify in Mollie Dashboard too. The worker retries failed cancellations, and logs their reference. Old payment links may still settle a one-off first payment, but no new renewal is created. Review already charged payments/refunds manually; historical payment records remain.
+
+Public /donate supports one-off voluntary EUR contributions (EUR 1–250) with no game rewards. Requires an 18+ self-declaration. Configure existing MOLLIE_API_KEY and MOLLIE_ALLOW_TEST=true for a sandbox test; for live, use the live profile key and MOLLIE_ENABLE_LIVE=true. APP_ORIGIN must be the public HTTPS address. The new webhook is /api/donations/webhook; payment status is verified server-side. No mail relay is required for voluntary contributions. Check Mollie profile approval for your activity before accepting live donations.
 
 ## v0.15.3 — JSX runtime hotfix
 - Configure Vite to use the automatic React JSX runtime, matching the TypeScript configuration. Fixes the production browser error `React is not defined` on module navigation.

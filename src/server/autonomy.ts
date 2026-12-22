@@ -84,7 +84,7 @@ export function registerAutonomy(app:Express,ctx:Ctx){
  const {u,c}=await guard(req),b=schema.parse(req.body);
  if(b.action==='vote'?!canPlay(c.role):!canManage(c.role))throw new AssetError(403,'Insufficient permissions');
  const fresh=await transaction(c.id,async db=>{
- if(!(await planState(db,c.id)).automatic)throw new AssetError(403,'Automatic mode requires an active AI-enabled campaign plan');
+ if(!(await planState(db,c.id)).automatic)throw new AssetError(403,'Automatic mode must be enabled in the campaign settings');
  let s=await read(db,c.id);
  if(b.action==='start'){
  if(s)throw new AssetError(409,'Already started');

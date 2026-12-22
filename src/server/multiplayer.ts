@@ -12,7 +12,7 @@ import {canPlay,canManage,type Campaign,type User} from '../shared/model.js';
 import type {GlobalMission,Profile,Timeline,MultiplayerLink,Ranking} from '../shared/multiplayer.js';
 import {missionWeek,generateMission,normalize,sameContinuity,timelineMatch,locationMatch,missionPoints,ranked} from './multiplayer-rules.js';
 import {planState} from './plan-db.js';
-import {TIERS} from '../shared/plans.js';
+import {accessRules} from '../shared/plans.js';
 type DB=PoolConnection|typeof pool;
 type Ctx={requireUser:(req:Request)=>Promise<User>;campaign:(u:User,id:string)=>Promise<Campaign>;notify:(id:string)=>Promise<void>};
 const route=(fn:(req:Request,res:Response)=>Promise<void>)=>(req:Request,res:Response,next:NextFunction)=>void fn(req,res).catch(next);
@@ -30,7 +30,7 @@ async function activeSeat(db:DB,id:string,u:User,manage=false){
  const actual=plan.members.find(r=>r.user_id===u.id);
  const gm=gms[0]?.user_id===u.id&&['gm','assistant_gm'].includes(m.role);
  if(manage)need(gm&&(!actual?.player_mode||u.id===p.created_by),'Campaign organizer required');
- else need((gm&&!actual?.player_mode)||(players.slice(0,TIERS[plan.tier].players).some(r=>r.user_id===u.id)&&!(plan.mode==='manual'&&plan.gms===0)),'Active player or GM required');
+ else need((gm&&!actual?.player_mode)||(players.slice(0,accessRules(plan.tier).players).some(r=>r.user_id===u.id)&&!(plan.mode==='manual'&&plan.gms===0)),'Active player or GM required');
 }
 async function organizer(db:DB,id:string,u:User,_c:Campaign){await activeSeat(db,id,u,true);}
 async function ownCharacter(db:DB,cid:string,u:User,id:string){

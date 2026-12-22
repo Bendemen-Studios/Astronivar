@@ -12,9 +12,11 @@ import {registerMultiplayer,startGlobalMissions} from './multiplayer.js';
 import {registerIntelligence} from './intelligence.js';
 import {registerAiGm} from './ai-gm.js';
 import {registerLegacyQuests} from './legacy-quests.js';
+import {registerDonationWebhook,registerDonationRoutes} from './donation-routes.js';
+import {startSubscriptionShutdown} from './subscription-shutdown.js';
 import {registerCampaignPlans,registerMollieWebhook,startWithdrawalQueue} from './campaign-plans.js';
-import {effectiveTier} from './plan-rules.js';
-import {TIERS} from '../shared/plans.js';
+import {campaignAccessTier} from './plan-rules.js';
+import {accessRules} from '../shared/plans.js';
 import {planState,validateMember} from './plan-db.js';
 import {transaction} from './asset-routes.js';
 import {aiDiagnostics} from './diagnostics.js';
@@ -57,6 +59,7 @@ const publicLegal=legalConfig();
 app.use(helmet({strictTransportSecurity:secure?undefined:false,contentSecurityPolicy:{directives:{upgradeInsecureRequests:secure?[]:null,connectSrc:["'self'",origin,...(publicLegal.ga4?['https://*.google-analytics.com','https://*.analytics.google.com','https://*.googletagmanager.com']:[])],scriptSrc:["'self'",...(publicLegal.ga4?['https://www.googletagmanager.com']:[])],imgSrc:["'self'",'data:',...(publicLegal.ga4?['https://*.google-analytics.com','https://*.googletagmanager.com']:[])]}}}));
 app.use(express.json({limit:'128kb'}));
 registerMollieWebhook(app);
+registerDonationWebhook(app);
 app.use('/api',(req,res,next)=>{
  res.set('Cache-Control','no-store');
  if(!['GET','HEAD','OPTIONS'].includes(req.method)&&req.headers.origin!==origin) {res.status(403).json({error:'Invalid request origin'});return;}
@@ -73,14 +76,14 @@ async function auth(cookie?:string):Promise<User|null>{
 }
 async function requireUser(req:Request){const user=await auth(req.headers.cookie);if(!user)throw new HttpError(401,'Login required');return user;}
 async function requireAdmin(req:Request){const u=await requireUser(req);if(!u.isAdmin)throw new HttpError(403,'Administrator required');return u;}
-function campaignRow(r:any,u:User):Campaign{r.player_mode=r.player_mode&&r.mode==='automatic'&&TIERS[effectiveTier(r)].ai;return {id:r.id,name:r.name,description:r.description,era:r.era,galaxyDate:r.galaxy_date,location:r.location,chapter:r.chapter,treasury:Number(r.treasury),playerMode:!!r.player_mode&&(u.isAdmin||canManage(r.role)),role:r.player_mode&&(u.isAdmin||canManage(r.role))?'player':u.isAdmin?'admin':r.role};}
+function campaignRow(r:any,u:User):Campaign{r.player_mode=r.player_mode&&r.mode==='automatic'&&accessRules(campaignAccessTier()).ai;return {id:r.id,name:r.name,description:r.description,era:r.era,galaxyDate:r.galaxy_date,location:r.location,chapter:r.chapter,treasury:Number(r.treasury),playerMode:!!r.player_mode&&(u.isAdmin||canManage(r.role)),role:r.player_mode&&(u.isAdmin||canManage(r.role))?'player':u.isAdmin?'admin':r.role};}
 async function campaign(u:User,id:string):Promise<Campaign>{
  const rows=await query('SELECT c.*,m.role,pm.user_id AS player_mode,cs.mode,cb.tier,cb.paid_until,cb.provider_mode FROM campaigns c LEFT JOIN campaign_settings cs ON cs.campaign_id=c.id LEFT JOIN campaign_billing cb ON cb.campaign_id=c.id LEFT JOIN galaxy_player_mode pm ON pm.campaign_id=c.id AND pm.user_id=? LEFT JOIN campaign_members m ON c.id=m.campaign_id AND m.user_id=? WHERE c.id=? AND (m.user_id IS NOT NULL OR ?=TRUE)',[u.id,u.id,id,u.isAdmin]);
  if(!rows.length)throw new HttpError(404,'Campaign not found');const row=rows[0],c=campaignRow(row,u);
  if(!u.isAdmin){const p=await planState(pool,id);
   const gms=p.members.filter(m=>['gm','assistant_gm'].includes(m.role)).sort((a,b)=>a.user_id===row.created_by?-1:b.user_id===row.created_by?1:a.user_id.localeCompare(b.user_id));
   const players=p.members.filter(m=>m.role==='player'||m.player_mode).sort((a,b)=>a.user_id.localeCompare(b.user_id));
-  if((p.mode==='manual'&&p.gms===0)||(['gm','assistant_gm'].includes(row.role)&&gms[0]?.user_id!==u.id)||(c.role==='player'&&!players.slice(0,TIERS[p.tier].players).some(m=>m.user_id===u.id)))return {...c,role:'spectator',playerMode:false};
+  if((p.mode==='manual'&&p.gms===0)||(['gm','assistant_gm'].includes(row.role)&&gms[0]?.user_id!==u.id)||(c.role==='player'&&!players.slice(0,accessRules(p.tier).players).some(m=>m.user_id===u.id)))return {...c,role:'spectator',playerMode:false};
  }
  return c;
 }
@@ -173,6 +176,7 @@ io.use(async(socket,next)=>{try{const u=await auth(socket.handshake.headers.cook
 io.on('connection',socket=>{socket.on('watch',async(id:unknown)=>{try{if(typeof id!=='string')return;const u=await auth(socket.handshake.headers.cookie);if(!u)return socket.disconnect();await campaign(u,id);for(const r of socket.rooms)if(r!==socket.id)await socket.leave(r);await socket.join('campaign:'+id);}catch{socket.emit('access-lost');}});});
 async function notify(id:string,privateToGm=false,ownerId?:string|null){const sockets=await io.in('campaign:'+id).fetchSockets();for(const s of sockets){try{const u=await auth(s.handshake.headers.cookie);if(!u)throw Error();const c=await campaign(u,id);if(!privateToGm||canManage(c.role)||u.id===ownerId)s.emit('campaign-changed',id);}catch{s.emit('access-lost');await s.leave('campaign:'+id);}}}
 registerCampaignPlans(app,{requireUser,campaign,notify});
+registerDonationRoutes(app,requireUser);
 registerLegalSafety(app,{requireUser,requireAdmin,auth,disconnect:async id=>{for(const socket of await io.fetchSockets()){const user=socket.data.userId;if(user===id)socket.disconnect(true);else if(!await auth(socket.handshake.headers.cookie))socket.disconnect(true);}}});
 registerMultiplayer(app,{requireUser,campaign,notify});
 registerCommunityEvents(app,{requireUser});
@@ -223,6 +227,7 @@ startBusinessAutomation(notify);
 startIndustry(notify);
 startLegalMail();
 startWithdrawalQueue();
+startSubscriptionShutdown();
 await query('DELETE FROM sessions WHERE expires_at<=UTC_TIMESTAMP()');
 const cleanup=setInterval(()=>void query('DELETE FROM sessions WHERE expires_at<=UTC_TIMESTAMP()').catch(console.error),3600000);cleanup.unref();
 server.listen(port,'0.0.0.0',()=>console.log('Astronivar listening on '+port));

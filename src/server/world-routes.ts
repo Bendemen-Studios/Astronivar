@@ -9,7 +9,7 @@ import {canManage,canPlay,type Campaign,type User} from '../shared/model.js';
 import {type WorldState,cellIndex,distance,inside} from '../shared/world.js';
 import {generateWorld,worldAction,projectWorld,revealAround,canTraverse,isRevealed,siteQuest,aiWorldSchema,siteActivity} from './world-rules.js';
 import {planState} from './plan-db.js';
-import {TIERS} from '../shared/plans.js';
+import {accessRules} from '../shared/plans.js';
 import {combatProfile,abilityModifier} from '../shared/progression.js';
 import {rewardProgression} from './progression-rules.js';
 import {newStory,newToken,type BattleState} from '../shared/story.js';
@@ -29,7 +29,7 @@ async function seat(db:DB,c:Campaign,u:User){
  const gms=p.members.filter(r=>['gm','assistant_gm'].includes(r.role)).sort((a,b)=>a.user_id===row.created_by?-1:b.user_id===row.created_by?1:a.user_id.localeCompare(b.user_id));
  const players=p.members.filter(r=>r.role==='player'||r.player_mode).sort((a,b)=>a.user_id.localeCompare(b.user_id));
  const gm=!!actual&&gms[0]?.user_id===u.id&&!actual.player_mode&&canManage(c.role);
- const play=gm||!!actual&&canPlay(c.role)&&players.slice(0,TIERS[p.tier].players).some(r=>r.user_id===u.id)&&!(p.mode==='manual'&&p.gms===0);
+ const play=gm||!!actual&&canPlay(c.role)&&players.slice(0,accessRules(p.tier).players).some(r=>r.user_id===u.id)&&!(p.mode==='manual'&&p.gms===0);
  return {gm,play,automatic:p.automatic};
 }
 async function characters(db:DB,c:Campaign,u:User,gm:boolean){return db.query("SELECT id,name,owner_id FROM characters WHERE campaign_id=? AND status='active' AND (?=TRUE OR owner_id=?) ORDER BY name",[c.id,gm,u.id]);}

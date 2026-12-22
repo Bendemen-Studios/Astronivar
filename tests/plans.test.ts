@@ -13,3 +13,12 @@ test('calendar month handling clamps month end',()=>{assert.equal(new Date(addMo
 test('verify paid amount, identity and provider mode rather than redirect',()=>{const row={tier:toStoredTier('voyager'),customer_id:'cst_x',first_payment_id:'tr_a',subscription_id:'sub_x',provider_mode:'live'};const p={id:'tr_a',amount:{currency:'EUR',value:'7.50'},customerId:'cst_x',sequenceType:'first',status:'paid',mode:'live'};assert.ok(validPayment(p,row));assert.ok(!validPayment({...p,status:'open'},row));assert.ok(!validPayment({...p,amount:{currency:'EUR',value:'0.01'}},row));assert.ok(!validPayment({...p,customerId:'cst_other'},row));assert.ok(!validPayment({...p,mode:'test'},row));assert.ok(!validPayment({...p,amountRefunded:{value:'7.50'}},row));assert.ok(validPayment({...p,id:'tr_b',sequenceType:'recurring',subscriptionId:'sub_x'},row));assert.ok(!validPayment({...p,id:'tr_b',sequenceType:'recurring',subscriptionId:'wrong'},row));assert.throws(()=>checkoutUrl('https://mollie.com.evil.example/checkout'));});
 
 test('billing storage identifiers map without changing prices or rejecting existing subscriptions',()=>{for(const t of ['adventure','voyager','navigator','constellation'] as const)assert.equal(fromStoredTier(toStoredTier(t)),t);assert.equal(fromStoredTier('unknown'),null);assert.equal(fromStoredTier(null),null);});
+
+import {campaignAccessTier} from '../src/server/plan-rules.js';
+test('all campaigns have unlimited free access to automatic mode while retaining GM rules',()=>{
+ const tier=campaignAccessTier(),rows=[gm,...Array.from({length:50},(_,i)=>player(i))];
+ assert.equal(tier,'open');assert.ok(fits(tier,rows,'manual'));assert.ok(automaticAllowed(tier,'automatic',rows));
+ assert.doesNotThrow(()=>checkSeatChange(tier,'manual',rows,[...rows,player(100)]));
+ assert.throws(()=>checkSeatChange(tier,'manual',rows,rows.slice(1)));
+ assert.throws(()=>checkSeatChange(tier,'manual',rows,[...rows,{user_id:'g2',role:'assistant_gm'}]));
+});

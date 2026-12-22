@@ -24,7 +24,7 @@ export function registerAiGm(app:Express,ctx:Ctx){
   if(!canPlay(c.role)||getNoteProvider()!=='ollama')throw new AssetError(403,'AI GM unavailable');
   const id=randomUUID(),now=Date.now();
   const context=await transaction(c.id,async db=>{
-   if(!(await planState(db,c.id)).automatic)throw new AssetError(403,'Automatic mode requires an active AI-enabled plan');
+   if(!(await planState(db,c.id)).automatic)throw new AssetError(403,'Automatic mode must be enabled in the campaign settings');
    const [ch]=await db.query("SELECT name FROM characters WHERE id=? AND campaign_id=? AND owner_id=? AND status='active'",[b.characterId,c.id,u.id]);if(!ch)throw new AssetError(403,'Choose your own active character');
    const turns=await db.query('SELECT character_name,npc_name,action_text,narration,created_ms FROM ai_gm_turns WHERE campaign_id=? AND created_ms>? ORDER BY created_ms DESC',[c.id,now-86400000]);
    if(turns.length>=20||turns.some((t:any)=>now-Number(t.created_ms)<60000))throw new AssetError(429,'AI GM limit: 1 action per minute and 20 per day per campaign');

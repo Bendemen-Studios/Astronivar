@@ -5,7 +5,7 @@ import {z} from 'zod';
 import {pool} from './db.js';
 import {transaction} from './asset-routes.js';
 import {planState} from './plan-db.js';
-import {TIERS} from '../shared/plans.js';
+import {accessRules} from '../shared/plans.js';
 import {canManage,canPlay,type Campaign,type User,type Sheet,type ShipStats} from '../shared/model.js';
 import {stations,shipUpgrades,type ShipOperations,type ShipOperationsView} from '../shared/ship-operations.js';
 import {GalaxyError,revisionSchema,routeEndpoints} from './galaxy-rules.js';
@@ -36,7 +36,7 @@ async function currentRole(db:DB,c:Campaign,u:User){
  const member=p.members.find(m=>m.user_id===u.id),gms=p.members.filter(m=>['gm','assistant_gm'].includes(m.role)).sort((a,b)=>a.user_id===owner.created_by?-1:b.user_id===owner.created_by?1:a.user_id.localeCompare(b.user_id));
  const players=p.members.filter(m=>m.role==='player'||m.player_mode).sort((a,b)=>a.user_id.localeCompare(b.user_id));
  const gm=u.isAdmin&&!member?.player_mode||gms[0]?.user_id===u.id&&!member?.player_mode;
- const player=(p.mode!=='manual'||p.gms>0)&&players.slice(0,TIERS[p.tier].players).some(m=>m.user_id===u.id);
+ const player=(p.mode!=='manual'||p.gms>0)&&players.slice(0,accessRules(p.tier).players).some(m=>m.user_id===u.id);
  return {p,gm,player};
 }
 const charId=z.string().uuid(),base={revision:revisionSchema},actor={...base,characterId:charId};

@@ -6,7 +6,7 @@ import {pool} from './db.js';
 import {transaction} from './asset-routes.js';
 import {AssetError,nextBalance} from './asset-rules.js';
 import {planState} from './plan-db.js';
-import {TIERS} from '../shared/plans.js';
+import {accessRules} from '../shared/plans.js';
 import {canManage,canPlay,type Campaign,type User} from '../shared/model.js';
 import {resources,facilities,type IndustryState,type IndustryView,type Resource} from '../shared/industry.js';
 import {timelineMatch} from './multiplayer-rules.js';
@@ -21,7 +21,7 @@ async function company(db:DB,cid:string,id:string){const [r]=await db.query(comp
 async function rights(db:DB,cid:string,u:User){
  const p=await planState(db,cid),[c]=await db.query('SELECT created_by FROM campaigns WHERE id=?',[cid]);
  const member=p.members.find(m=>m.user_id===u.id),gms=p.members.filter(m=>['gm','assistant_gm'].includes(m.role)).sort((a,b)=>a.user_id===c.created_by?-1:b.user_id===c.created_by?1:a.user_id.localeCompare(b.user_id)),players=p.members.filter(m=>m.role==='player'||m.player_mode).sort((a,b)=>a.user_id.localeCompare(b.user_id));
- return {p,gm:(u.isAdmin||gms[0]?.user_id===u.id)&&!member?.player_mode,player:players.slice(0,TIERS[p.tier].players).some(m=>m.user_id===u.id)&&!(p.mode==='manual'&&!p.gms)};
+ return {p,gm:(u.isAdmin||gms[0]?.user_id===u.id)&&!member?.player_mode,player:players.slice(0,accessRules(p.tier).players).some(m=>m.user_id===u.id)&&!(p.mode==='manual'&&!p.gms)};
 }
 const owns=(r:any,u:User)=>r.owner_user===u.id&&r.owner_status==='active';
 const visible=(r:any,u:User,a:Awaited<ReturnType<typeof rights>>)=>a.gm||(a.player&&owns(r,u));
@@ -72,7 +72,7 @@ export function registerIndustry(app:Express,ctx:Ctx){
     const seller=await company(db,offer.seller_campaign_id,offer.seller_business_id),ss=parse(seller);
     const [sellerUser]=await db.query('SELECT id,email,name,is_admin FROM users WHERE id=?',[offer.seller_user_id]);need(sellerUser,'Seller authority is no longer valid',403);
     const sellerActor:User={id:sellerUser.id,email:sellerUser.email,name:sellerUser.name,isAdmin:!!sellerUser.is_admin};
-    need(manage(seller,sellerActor,await rights(db,offer.seller_campaign_id,sellerActor)),'Seller authority or subscription is no longer valid',403);
+    need(manage(seller,sellerActor,await rights(db,offer.seller_campaign_id,sellerActor)),'Seller authority is no longer valid',403);
     usable(r,s);usable(seller,ss);
     const qty=Number(offer.quantity),price=Number(offer.price),resource=offer.resource as Resource,balances=validateSale(ss,s,resource,qty,price,Number(seller.balance),Number(r.balance));
     await ledger(db,seller,offer.seller_user_id,balances.seller,price,'income','Alliance export: '+qty+' '+resource);
