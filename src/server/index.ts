@@ -1,3 +1,4 @@
+import {adminOverview} from './admin-overview.js';
 import {registerPolitics,startPolitics} from './politics-routes.js';
 import {registerFleets} from './fleet-routes.js';
 import {seedAtlas,seedEmptyAtlases} from './atlas-seed.js';
@@ -106,11 +107,12 @@ const loginLimiter=rateLimit({windowMs:15*60*1000,limit:30,standardHeaders:true,
 const fakeHash=await hashPassword(newToken());
 app.get('/api/config',(_req,res)=>{res.json({passwordMinLength,legal:publicLegal});});
 app.get('/api/health',route(async(_req,res)=>{await query('SELECT 1');res.json({ok:true,version:VERSION});}));
+app.get('/api/admin/overview',route(async(req,res)=>{await requireAdmin(req);res.json(await adminOverview());}));
 app.get('/api/admin/diagnostics',route(async(req,res)=>{
  await requireAdmin(req);
  let database=false;try{await query('SELECT 1');database=true;}catch{}
  const ai=await aiDiagnostics();
- res.json({version:VERSION,database,ai,stun:!!process.env.LIVE_STUN_URL,turn:!!(process.env.LIVE_TURN_URL&&process.env.LIVE_TURN_SECRET),secure});
+ res.json({version:VERSION,database,ai,stun:!!process.env.LIVE_STUN_URL,turn:!!(process.env.LIVE_TURN_URL&&process.env.LIVE_TURN_SECRET),turnTls:!!(process.env.LIVE_TURN_URL?.startsWith('turns:')&&process.env.LIVE_TURN_SECRET),origin,secure});
 }));
 app.post('/api/auth/login',loginLimiter,route(async(req,res)=>{
  const input=credentials.extend({playAgeConfirmed:z.literal(true)}).parse(req.body);

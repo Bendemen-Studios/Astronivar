@@ -26,7 +26,7 @@ export const moduleRegistry = [
 export type ModuleStatus='available'|'upcoming';
 export type AvailableModuleId=Extract<(typeof moduleRegistry)[number],readonly [string,string,string,'available']>[0];
 
-export const VERSION='0.20.0';
+export const VERSION='0.20.1';
 export type CharacterStatus='active'|'retired'|'deceased';
 export type Rating={name:string;value:number};
 export type Sheet={progression?:Progression;health:number;maxHealth:number;strain:number;maxStrain:number;attributes:Rating[];skills:Rating[];notes:string};

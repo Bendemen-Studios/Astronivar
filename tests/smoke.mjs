@@ -86,7 +86,14 @@ assert.equal((await req(estatePath,'POST',{action:'liquidate',revision:5},a.cook
 const grants=cp+'/plan/grants',giftBody={tier:'voyager',durationDays:null,reason:'Private gift reason'};
 assert.equal((await req(grants,'GET',undefined,player.cookie)).status,403);
 assert.equal((await req(grants,'POST',giftBody,player.cookie)).status,403);
+assert.equal((await req('/admin/overview','GET',undefined,player.cookie)).status,403);
+assert.equal((await req('/admin/overview','GET')).status,401);
 const gifted=await req(grants,'POST',giftBody,a.cookie);assert.equal(gifted.status,201);
+const adminOverview=await req('/admin/overview','GET',undefined,a.cookie);
+assert.equal(adminOverview.status,200);assert.ok(adminOverview.data.activeGifts>=1);
+const adminCampaign=adminOverview.data.campaigns.find(c=>c.id===cp.split('/').pop());
+assert.equal(adminCampaign.tier,'voyager');assert.equal(adminCampaign.paidTier,'free');assert.equal(adminCampaign.grant.id,gifted.data.id);
+assert.equal(adminCampaign.grant.reason,undefined);
 const giftView=await req(cp+'/plan','GET',undefined,player.cookie);
 assert.equal(giftView.data.tier,'voyager');assert.equal(giftView.data.maxPlayers,8);assert.equal(giftView.data.grant.id,gifted.data.id);assert.equal(giftView.data.billing,undefined);assert.equal(giftView.data.grant.reason,undefined);
 assert.equal((await req(cp+'/plan/mode','PUT',{mode:'automatic'},a.cookie)).status,200);

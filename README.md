@@ -1,8 +1,14 @@
-# Astronivar — Campaign Command v0.20.0
+# Astronivar — Campaign Command v0.20.1
 
 Een zelfstandige Nederlandse/Engelse webapp voor een permanente tabletop
 space-opera-campagne, ontworpen voor zelfhosting. Compatibel met elke eigen
 campagnetijdlijn; officiële spelregels blijven extern. Een oorspronkelijk sciencefiction-universum met eigen facties, locaties en catalogus.
+
+## v0.20.1 — Admin dashboard
+
+Platform administrators can open **Admin dashboard** in the sidebar, independent of the selected campaign. The overview lists all campaigns with their effective plan, verified paid entitlement, active gift, members and live-session state; filter or search by campaign or owner. Gifting reuses the existing admin-only audited grant transactions (no Mollie payment changes). Separate tabs contain account creation/search, donation and legacy subscription administration, commercial license export, privacy/safety and server diagnostics. No database migration or Core rulebook change is required.
+
+For the domain move and coturn TLS, see [Astronivar domain and TURN deployment](deploy/DOMAIN-TURN.md).
 
 ## v0.20.0 — Galactic Politics & Diplomacy
 

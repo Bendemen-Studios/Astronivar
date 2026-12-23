@@ -1,3 +1,8 @@
+# v0.20.1 — Admin dashboard
+- Central platform-admin overview, campaign search/filters, gifting and gift history without changing the existing payment or grant rules.
+- Separate account, payments/licenses, privacy/safety and system tabs; server diagnostics show the configured public origin and TURN TLS flag, not credentials.
+- Domain migration and coturn TLS deployment instructions; no schema or rulebook update.
+
 # v0.20.0 — Galactic Politics & Diplomacy
 - Government forms, councils, elections, laws, political map and territorial control.
 - Diplomacy, treaty offers, embargo enforcement, property taxes, state treasuries and subsidies.
