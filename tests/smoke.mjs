@@ -559,5 +559,39 @@ const skillRoll=await req(path+'/rolls','POST',{kind:'numeric',source:'manual',f
 assert.equal(skillRoll.status,201);assert.equal(skillRoll.data.total,15);assert.equal(skillRoll.data.formula,'1d20+5');
 console.log('Character progression smoke checks passed');
 
+// Galactic Fleets: isolate records and treasury from the previous scenarios.
+const fc=await req('/campaigns','POST',{...body,name:'Fleet test '+Date.now()},a.cookie);assert.equal(fc.status,201);
+const fp='/campaigns/'+fc.data.id,fl=fp+'/fleets';
+assert.equal((await req(fl,'GET',undefined,player.cookie)).status,404);
+assert.equal((await req(fp+'/members','PUT',{email:addr,role:'player'},a.cookie)).status,200);
+const first=await req(fp+'/characters','POST',{...char,name:'Fleet commander'},a.cookie);
+const second=await req(fp+'/characters','POST',{...char,name:'Fleet pilot'},a.cookie);
+assert.equal(first.status,201);assert.equal(second.status,201);
+const fsite=await req(fp+'/galaxy/locations','POST',{...place,name:'Fleet test dock'},a.cookie);
+const fdest=await req(fp+'/galaxy/locations','POST',{...place,name:'Fleet test destination'},a.cookie);
+assert.equal(fsite.status,201);assert.equal(fdest.status,201);
+const fr=await req(fp+'/galaxy/routes','POST',{...link,originId:fsite.data.id,destinationId:fdest.data.id},a.cookie);assert.equal(fr.status,201);
+const fs1=await req(fp+'/ships','POST',{...shipBody,ownerCharacterId:first.data.id,crew:[],locationId:fsite.data.id},a.cookie);
+const fs2=await req(fp+'/ships','POST',{...shipBody,name:'Fleet second vessel',ownerCharacterId:second.data.id,crew:[],locationId:fsite.data.id},a.cookie);
+assert.equal(fs1.status,201);assert.equal(fs2.status,201);
+const createFleetBody={name:'Test fleet',commanderId:first.data.id,funding:'treasury',shipIds:[fs1.data.id,fs2.data.id]};
+assert.equal((await req(fl,'POST',createFleetBody,player.cookie)).status,403);
+const createdFleet=await req(fl,'POST',createFleetBody,a.cookie);assert.equal(createdFleet.status,201);
+const fid=fl+'/'+createdFleet.data.id;
+assert.equal((await req(fl,'POST',createFleetBody,a.cookie)).status,409);
+assert.equal((await req(fid,'POST',{action:'patrol',revision:1},a.cookie)).status,400);
+assert.equal((await req(fid,'POST',{action:'mission',kind:'patrol',revision:1,manualDie:20},player.cookie)).status,403);
+assert.equal((await req(fid,'POST',{action:'mission',kind:'patrol',revision:1,manualDie:20},a.cookie)).status,200);
+assert.equal((await req(fid,'POST',{action:'mission',kind:'patrol',revision:2,manualDie:20},a.cookie)).status,409);
+assert.equal((await req(fid,'POST',{action:'service',revision:2},a.cookie)).status,200);
+assert.equal((await req(fid,'POST',{action:'travel',revision:3,routeId:fr.data.id},a.cookie)).status,200);
+const fv=(await req(fl,'GET',undefined,a.cookie)).data.fleets[0];
+assert.equal(fv.locationId,fdest.data.id);assert.ok(fv.ships.every(s=>s.stats.fuel===1&&s.missionUsed&&s.serviceUsed));
+assert.equal((await req(fp,'GET',undefined,a.cookie)).data.campaign.treasury,5030);
+assert.equal((await req(fid,'POST',{action:'archive',revision:4},a.cookie)).status,200);
+const recreated=await req(fl,'POST',createFleetBody,a.cookie);assert.equal(recreated.status,201);
+assert.equal((await req(fl+'/'+recreated.data.id,'POST',{action:'mission',kind:'patrol',revision:1,manualDie:20},a.cookie)).status,409);
+console.log('Galactic Fleets smoke checks passed');
+
 assert.equal((await req('/auth/logout','POST',undefined,player.cookie)).status,200);
 assert.equal((await req('/auth/me','GET',undefined,player.cookie)).status,401);

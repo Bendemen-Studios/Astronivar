@@ -1,3 +1,8 @@
+# v0.19.0 — Galactic Fleets
+- Persistent fleet management, ship rosters and commanders, coordinated journeys and daily patrol, transport, escort and survey missions.
+- Fleet service, credit ledger integration, per-ship daily limits, campaign isolation and automatic-mode permission checks.
+- Dutch/English dashboard and Core rulebooks 1.2, additive migration 031.
+
 # v0.18.1 — Astronivar Galactic Atlas
 
 - 60 editable original default locations and 74 routes for Nexus and custom campaigns, plus campaign-specific start.

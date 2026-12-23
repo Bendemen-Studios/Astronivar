@@ -1,8 +1,18 @@
-# Astronivar — Campaign Command v0.18.1
+# Astronivar — Campaign Command v0.19.0
 
 Een zelfstandige Nederlandse/Engelse webapp voor een permanente tabletop
 space-opera-campagne, ontworpen voor zelfhosting. Compatibel met elke eigen
 campagnetijdlijn; officiële spelregels blijven extern. Een oorspronkelijk sciencefiction-universum met eigen facties, locaties en catalogus.
+
+## v0.19.0 — Galactic Fleets
+
+Open **Galaxy → Galactic Fleets** to establish a named fleet of 1–12 existing ships, up to 50 active fleets per campaign. Assign an active commander aboard and a distinct active crew member to each vessel. All ships must share a visible location and cannot be in active space battles. A ship belongs to at most one fleet; disbanding retains the ships. Existing single-ship controls remain available.
+
+- **Travel:** move the fleet together along an active visible route; each ship spends its own route fuel. Ship travel history and encounters remain integrated.
+- **Daily missions:** each vessel contributes one fuel to a Leadership d20 check: patrol DC 12 / 40 cr, transport DC 10 / 30 cr, escort DC 15 / 60 cr or survey DC 14 / 50 cr per ship on success. Failure consumes fuel without reward. The GM can record a physical d20.
+- **Service:** at a visible planet or station, spend 25 cr per ship for +1 hull and +2 fuel, capped by maxima; zero-hull ships require ordinary ship repair first. One mission and one service per vessel per UTC date, including after disbanding.
+- **Permissions & funding:** GMs manage fleets in manual mode; eligible automatic-mode players can operate fleets of solely their own active-character-owned ships, funded by the active commander’s wallet. Shared treasury fleets are GM-controlled. Paused automatic campaigns cannot mutate fleets.
+- Fleet operations use campaign transactions and revision checks; mission rewards and service charges appear in Banking. Migration 031 is additive. Core rulebooks 1.2 document the fleet rules.
 
 ## v0.18.1 — Astronivar Galactic Atlas
 Both Nexus and custom campaigns automatically receive an original editable map with 60 named locations across six regions (25 planets, 10 moons, 13 stations, 7 systems, 5 other sites) and 74 bidirectional travel routes. A distinct campaign starting name adds one location and connecting route. Custom campaigns still retain their own lore and factions and never automatically enter Nexus multiplayer. Existing empty maps are seeded at startup; populated maps are preserved and GMs can use **Galaxy map → Add default atlas** to add missing names/routes without overwriting existing records. Existing hidden or archived locations are not revealed. Search, region/type filters and compact map labels keep large maps usable. The bundled ship, vehicle and item templates are original, with no imported external franchise data; user imports remain campaign-local and must be owned or lawfully licensed. The map is a platform feature and does not change Core licensing or the encrypted PDF release.

@@ -19,12 +19,12 @@ export const moduleRegistry = [
  ['businesses','Bedrijven','Businesses','0.7'],['industry','Galactische industrie','Galactic Industries','0.15'],['staff','Personeel','Staff','0.7'],
  ['autonomy','Autonomous Galaxy','Autonomous Galaxy','0.8'],
  ['legacy','Nalatenschap en families','Legacy & families','0.9'],['global','Wereldmissies','Global Missions','0.10'],['multiplayer','Multiplayer','Multiplayer','0.10'],['community','Meet & Play','Meet & Play','0.14.2'],['universe','Universumbouwer','Universe Builder','0.16'],['world','Galactische wereld','Galactic World','0.11'],['intelligence','Intelligent universum','Intelligent Universe','0.13'],['toolkit','GM Toolkit & huisregels','GM Toolkit & House Rules','0.17'],['backups','Back-up dashboard','Backup dashboard','1.0'],
- ['property','Stations, kolonies & vastgoed','Stations, Colonies & Property','0.18'],['fleets','Vloten','Fleets','2.0'],
+ ['property','Stations, kolonies & vastgoed','Stations, Colonies & Property','0.18'],['fleets','Vloten','Fleets','0.19'],
  ['politics','Politiek','Politics','2.1'],['warfare','Oorlogen','Warfare','2.2'],
  ['research','Onderzoek','Research','2.2'],['crafting','Productie','Crafting','2.2']
 ] as const;
 
-export const VERSION='0.18.1';
+export const VERSION='0.19.0';
 export type CharacterStatus='active'|'retired'|'deceased';
 export type Rating={name:string;value:number};
 export type Sheet={progression?:Progression;health:number;maxHealth:number;strain:number;maxStrain:number;attributes:Rating[];skills:Rating[];notes:string};

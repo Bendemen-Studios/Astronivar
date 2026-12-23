@@ -1,22 +1,22 @@
 {
   "format": 1,
   "algorithm": "RSA-OAEP-SHA256+AES-256-GCM",
-  "version": "core-1.1",
+  "version": "core-1.2",
   "keyFingerprint": "a451463ff73a0a92b0be6b76eb60d37ea3aa32738afcd960255f6156b3ce9e1d",
   "files": {
     "en": {
-      "bytes": 113687,
+      "bytes": 116169,
       "parts": 7,
-      "nonce": "miW5YPO6aZO9Hb4/",
-      "tag": "hfx+8iJ8Ty/8V2pRsHbgUw==",
-      "wrappedKey": "lGpV0XFEd1n0nbbB96njjV3JIBDH7WZ8SCEUZpqb9sPi3nMPyuAarCtAPJT0sFsqMrf300864+Pn5Vc9hDBY+5i44aF9TF1P92vL0ljl4e+gzsZBtAe2xNQckm/d0OHOP7LJYeuP9T8A++HVCtdK8cg4SEcWmMS6JUs0raHb5VaQB3ZBLA0V3p+3wqVauomJ8P5aZnC8zg1DCDd31rz5QqM+ik0DjTFb07IfZQ90lH2eUpX5yyxvSUFZnlSlXhKC/AD0PcNu13Ks58rRPKXqDLLQj/fxbUqrOw4nVwaa/SQTkFBfAoeiYKluzNLffUZZdijZ4B837nESdSXG+oLZBtPtR3bfslgYdNgTdY1oJDXvjBCKZ83LgPcUnqZyWl86d869wAMW6/eUFu2wvuEjEESRnvxHMbKyGqBcRvC7g/+TdRakibgTsZx2f6tM0oh3SaBZrQuPhnVcNaK11Rcr4K7K77mfVQaYv+ZCAHRwqANAWP1By0bAYX9OunUcOo6X"
+      "nonce": "IdYGxhpniQVHJBvB",
+      "tag": "02PilZg/Rzdym8PauWt2Bg==",
+      "wrappedKey": "OYE4qp6ttmGd/sxoDORQ3AEiQAJUHCPPL7Ifva141HKXnMsj4wSpehaTAu0rYmyWfRhEv1crqHR2KU3G6NgPrUYOqpln87oK7YTEWT4wcigzrurZNoZIeZA1qaEyaspqoQBBh2DgnZ1wMxsGltLFiJIqFA5kF6C6zvxrT2/30jNBCKgvjTZ56IxWxV1NFUGhfWMO3HfW2UXBtpIQQq1gNKXxVmsb+dCyYgvH2pf6iqCOs6OotovVfcwL4480mebu2WJD2G8kKA3CxUTiVWYylA82kyZciZvsKJJQ6G5Vl0SmpdiI85GNkkHRZKExL/LaDpAWsml+eKp2DHsiZ7XV4LB6qk5bLOoFwzKYvxeDkPVNvbJUUn/23ktnwvRXlMDXhtVFHILI+uKz0hTnB5jbs9RrLBB9n3ViDJO4WUwwER9PMb8h76OZt0mD0DAI+GTx/NY9uTBtDhHL4L/wbvD0XhUxWzFGsi0nICdKn/9Tl/cyLbqrJnYaM5YKzmS214j8"
     },
     "nl": {
-      "bytes": 115354,
+      "bytes": 117884,
       "parts": 7,
-      "nonce": "vNRdJGNK1Pok2AP2",
-      "tag": "t4tdY4CmkzblkDjeVKCoVQ==",
-      "wrappedKey": "uNHWW6K3LFjQhrnpwFaIOh/8pgh6feer1tDlblLzsYps3AzM85wMuQnOmkdHbPwEWNkxXY0lmfiJ2k4uWS2/vB0gfxthHmvtNbPYSK8cM+bvird/jusqmg2HxnEiUr2WchDiSomBz16v5W03Ut8oxCakOOWEnfVcnX+BjUc/7ilOTUzcp4IVQwP+EcUNu4DbJ1J1SN624YBpPQqZdiiy56X1qicAQUj5cCRNSbWEpTtnAEVSdc3BOeHBgmhS2V/VgbJ73WlGBht5R46Ro6be11FD7AB4ncreMmzGZ63Hdg9HNygHzILBapbuRfzdSolBAY3wWpwkh+ETyQdQA4KETW0a5uL3YJx5DrROiew7jLHq9Aa2GSyNmfyoDsBS5EuKsnN37nKKRj12mGPHEzATGt2ky0xsinfK7ymQpqOmWGT0WUc+ha5bE73fazUs4KQcCdTYwf5211AbJ4x+y9bdQ53C0MYn6kSLWm0ge+cUjbolmhJkRJJ7JiEPQ1fpR9uN"
+      "nonce": "VIazM7ULFqWuXUI/",
+      "tag": "fbGXXIPshDcQhxMwgBTAAw==",
+      "wrappedKey": "FnkgPIf9ndO653d50TCI1fLpm+yCqZ4Fn6uRoIzsulITeuS0ExZURJFNp7bGdxlNpGPpPG/2c6NwUWUYulrhiumg2OGqBGgjdrXqpkUKzMi7yUoDankw0U7EIOjPwi/Ue4F1QtSt8EIM9P/FC/DRsSahIQ0GqeM+t2FMG4lIF2ql5h3SI2+AOF/M3QE7Q6Hnsj6RBxdNDKlm2r2aeOGZe4tCS5E0NPVmcRxf0jZNSMJP2px7PzB8SOQdUM11bgbHxIT0TGdzw9xHqWssusF2hsE0gTojTQxPQA4AwV4lTQq1F6QldK88WMYEExaN2Zko4aWdxpJ3K8f0B7gyqgNEr63h3w+w+h8K4puIRXmNPGBoZ0HrZWkgDK/2h0o8wOgXmrmxaCDZdeExMWm6LpkhMr8JifcwncYoUUyUSIVDdGRs6l/4ifWHBMLp/LHcm8Cfh4XeL0GCW9YYToJeAQjNEM6VWiwLWiWvfP9JJ0+3fSvaCOlDrZFk8EVM5FNeX+JK"
     }
   }
 }

@@ -1,3 +1,4 @@
+import {registerFleets} from './fleet-routes.js';
 import {seedAtlas,seedEmptyAtlases} from './atlas-seed.js';
 import {registerProperty,startProperty} from './property-routes.js';
 import {registerToolkit} from './toolkit.js';
@@ -209,6 +210,7 @@ registerWorldRoutes(app,{requireUser,campaign,notify});
 registerBusinessAutomation(app,{requireUser,campaign,notify});
 registerIndustry(app,{requireUser,campaign,notify});
 registerProperty(app,{requireUser,campaign,notify});
+registerFleets(app,{requireUser,campaign,notify});
 registerLegacyQuests(app,{requireUser,campaign,notify});
 registerAiGm(app,{requireUser,campaign,notify});
 const startIntelligence=registerIntelligence(app,{requireUser,campaign,notify});
