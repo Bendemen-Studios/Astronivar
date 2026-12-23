@@ -1,8 +1,19 @@
-# Astronivar — Campaign Command v0.20.1
+# Astronivar — Campaign Command v0.21.0
 
 Een zelfstandige Nederlandse/Engelse webapp voor een permanente tabletop
 space-opera-campagne, ontworpen voor zelfhosting. Compatibel met elke eigen
 campagnetijdlijn; officiële spelregels blijven extern. Een oorspronkelijk sciencefiction-universum met eigen facties, locaties en catalogus.
+
+## v0.21.0 — Galactic Warfare
+
+Open **Galaxy → Galactic Warfare**. Declare a government conflict (end any protective alliance, neutrality or peace treaty first); inspect the territory map, war records and operation results. Manual mode is GM-managed. In eligible automatic mode, leaders can command their own affiliated operational fleets; a contested assault must be resolved by the GM or the defending leader commanding the selected defending fleet. Unopposed assaults may be resolved by their initiating leader.
+
+- Fortify controlled visible sites to level 3, at 150 × new level credits from the state treasury; each level adds 3 to defense.
+- Blockade an enemy market with a present operational affiliated fleet, costing one fuel per vessel and lasting until the UTC date ends while that fleet remains present. Only members of the targeted government are blocked; the campaign treasury exception remains.
+- Propose and resolve territorial assaults. Fleet power is the sum of 2 + min(3, floor(hull/5)) + min(2, floor(shield/5)) per ship. Attack is d20 + attacker power; defense is d20 + defender power (2 without a defending fleet) + 3 per fortification level. A tie favors defense.
+- Every participating ship uses one fuel and receives 1 damage on victory or 2 on defeat, shield first. Zero hull disables the ship rather than destroying it. Each vessel has one warfare operation per UTC date, separate from ordinary missions/service. Capture transfers political control only (20 site maximum), removes fortification, and shifts stability +2/-5.
+- Peace requires agreement; surrender ends a war immediately. Both cancel pending operations and blockades and retain current territory boundaries. The existing politics state stores all warfare records and shares its revision/transaction; no new DB schema migration. No autonomous declaration or irreversible character/asset transfer.
+- Core rulebooks 1.4 include the new mechanics in English and Dutch. Includes the preceding Admin Dashboard 0.20.1.
 
 ## v0.20.1 — Admin dashboard
 

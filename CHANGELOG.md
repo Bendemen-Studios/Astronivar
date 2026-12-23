@@ -1,3 +1,9 @@
+# v0.21.0 — Galactic Warfare
+- Government war declarations, fortifications, market blockades and territorial assaults with fleet resources and damage.
+- War logs, victories, peace offers, surrender and political territorial control.
+- Campaign access/ownership, revision-checked atomic transactions, one warfare operation per ship/day.
+- English/Dutch Core rulebooks 1.4 and the v0.20.1 administration dashboard.
+
 # v0.20.1 — Admin dashboard
 - Central platform-admin overview, campaign search/filters, gifting and gift history without changing the existing payment or grant rules.
 - Separate account, payments/licenses, privacy/safety and system tabs; server diagnostics show the configured public origin and TURN TLS flag, not credentials.

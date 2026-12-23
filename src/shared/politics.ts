@@ -1,3 +1,4 @@
+import type {WarfareState} from './warfare.js';
 export const governmentForms=['republic','council','monarchy'] as const;
 export type GovernmentForm=typeof governmentForms[number];
 export const politicalColors=['#60a5fa','#f59e0b','#34d399','#f472b6','#a78bfa','#fb7185','#22d3ee','#a3e635'] as const;
@@ -8,7 +9,7 @@ export type Treaty={id:string;from:string;to:string;kind:TreatyKind;status:'offe
 export type ProposalKind='tax'|'law'|'election';
 export type Proposal={id:string;governmentId:string;kind:ProposalKind;title:string;tax?:number;law?:string;candidate?:string;deadline:number;votes:Record<string,boolean>;status:'open'|'passed'|'rejected';result?:{yes:number;no:number;quorum:number}};
 export type PoliticalEvent={id:string;day:string;text:string;narrative?:string};
-export type PoliticalState={governments:Government[];territories:Record<string,string>;fleetAssignments:Record<string,string>;treaties:Treaty[];proposals:Proposal[];relations:Record<string,number>;events:PoliticalEvent[];automation:boolean;lastCycle:string|null};
+export type PoliticalState={warfare?:WarfareState;governments:Government[];territories:Record<string,string>;fleetAssignments:Record<string,string>;treaties:Treaty[];proposals:Proposal[];relations:Record<string,number>;events:PoliticalEvent[];automation:boolean;lastCycle:string|null};
 export type PoliticalCharacter={id:string;name:string};
 export type PoliticalSite={id:string;name:string;kind:string;x:number;y:number;governmentId:string|null;holdingCount:number};
 export type PoliticalFleet={id:string;name:string;governmentId:string|null};

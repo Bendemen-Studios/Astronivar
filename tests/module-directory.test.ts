@@ -8,11 +8,11 @@ import {moduleRegistry} from '../src/shared/model.js';
 test('module directory has explicit availability rather than version comparisons',()=>{
  const available=moduleRegistry.filter(m=>m[3]==='available');
  const upcoming=moduleRegistry.filter(m=>m[3]==='upcoming');
- assert.equal(available.length,31);
- assert.equal(upcoming.length,4);
+ assert.equal(available.length,32);
+ assert.equal(upcoming.length,3);
  assert.equal(available.length+upcoming.length,moduleRegistry.length);
  assert.ok(available.some(m=>m[0]==='characters'));
- assert.deepEqual(upcoming.map(m=>m[0]),['backups','warfare','research','crafting']);
+ assert.deepEqual(upcoming.map(m=>m[0]),['backups','research','crafting']);
 });
 test('module directory groups each module once and only available modules can be opened',()=>{
  for(const lang of ['nl','en'] as const){
@@ -21,7 +21,7 @@ test('module directory groups each module once and only available modules can be
   assert.equal(parts.length,3);
   assert.match(parts[1],lang==='nl'?/>Beschikbaar</:/>Available</);
   assert.match(parts[2],lang==='nl'?/>Binnenkort</:/>Upcoming</);
-  assert.equal((parts[1].match(/<button\b/g)??[]).length,31);
+  assert.equal((parts[1].match(/<button\b/g)??[]).length,32);
   assert.doesNotMatch(parts[2],/<button\b/);
   assert.doesNotMatch(html,/>v\d+\.\d+/);
   for(const [,nl,en,status] of moduleRegistry){

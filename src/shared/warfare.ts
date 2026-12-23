@@ -1,0 +1,9 @@
+import type {PoliticalState} from './politics.js';
+export type War={id:string;attacker:string;defender:string;name:string;status:'active'|'peace'|'surrendered';started:string;ended?:string;surrenderedBy?:string;peaceOffer?:string;victories:Record<string,number>};
+export type WarOperation={id:string;warId:string;attacker:string;defender:string;siteId:string;fleetId:string;shipIds:string[];authorizedBy:string|null;day:string;status:'pending'|'captured'|'repelled'|'cancelled';defenderFleetId?:string;result?:{attackRoll:number;defenseRoll:number;attackPower:number;defensePower:number;fortification:number}};
+export type WarBlockade={warId:string;governmentId:string;siteId:string;fleetId:string;day:string};
+export type WarfareState={wars:War[];operations:WarOperation[];fortifications:Record<string,number>;blockades:WarBlockade[];usageDay:string;usedShips:string[];events:{day:string;text:string}[]};
+export const freshWarfare=():WarfareState=>({wars:[],operations:[],fortifications:{},blockades:[],usageDay:'',usedShips:[],events:[]});
+export const activeWar=(p:PoliticalState,a:string,b:string)=>p.warfare?.wars.find(w=>w.status==='active'&&((w.attacker===a&&w.defender===b)||(w.attacker===b&&w.defender===a)));
+export const isAtWar=(p:PoliticalState,id:string)=>!!p.warfare?.wars.some(w=>w.status==='active'&&(w.attacker===id||w.defender===id));
+export type WarfareView={revision:number;day:string;gm:boolean;paused:boolean;governments:{id:string;name:string;color:string;treasury:number;canGovern:boolean}[];sites:{id:string;name:string;governmentId:string|null;fortification:number;x:number;y:number}[];fleets:{id:string;name:string;governmentId:string;siteId:string;shipCount:number;canCommand:boolean;ready:boolean}[];wars:War[];operations:WarOperation[];blockades:WarBlockade[];events:WarfareState['events']};

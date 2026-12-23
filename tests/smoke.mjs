@@ -620,6 +620,28 @@ pv=await politicalAct({action:'proposeTax',governmentId:ga,tax:20,hours:1});
 assert.equal(pv.proposals[0].status,'open');
 assert.equal((await req(pp,'POST',{action:'vote',revision:pv.revision,proposalId:pv.proposals[0].id,yes:true},player.cookie)).status,200);
 console.log('Galactic Politics smoke checks passed');
+// Warfare uses the same revision and authoritative fleet/territory state.
+const warfarePath=fp+'/warfare';
+assert.equal((await req(warfarePath,'GET',undefined,player.cookie)).status,200);
+let warfareView=(await req(warfarePath,'GET',undefined,a.cookie)).data;
+const warfareAct=async payload=>{const before=(await req(warfarePath,'GET',undefined,a.cookie)).data;const result=await req(warfarePath,'POST',{...payload,revision:before.revision},a.cookie);assert.equal(result.status,200);return (await req(warfarePath,'GET',undefined,a.cookie)).data;};
+assert.equal((await req(warfarePath,'POST',{action:'declare',revision:warfareView.revision,governmentId:ga,targetId:gb,name:'Test war'},player.cookie)).status,403);
+assert.equal((await req(warfarePath,'POST',{action:'declare',revision:warfareView.revision,governmentId:ga,targetId:gb,name:'Test war'},a.cookie)).status,409);
+pv=await politicalAct({action:'endTreaty',governmentId:ga,treatyId:pv.treaties[0].id});
+pv=await politicalAct({action:'territory',governmentId:gb,siteId:fdest.data.id,claim:true});
+pv=await politicalAct({action:'fleet',governmentId:ga,fleetId:recreated.data.id,assign:true});
+warfareView=await warfareAct({action:'declare',governmentId:ga,targetId:gb,name:'Test war'});
+const warfareId=warfareView.wars[0].id;
+warfareView=await warfareAct({action:'attack',warId:warfareId,governmentId:ga,siteId:fdest.data.id,fleetId:recreated.data.id});
+warfareView=await warfareAct({action:'resolve',operationId:warfareView.operations[0].id,defenderFleetId:null});
+assert.ok(['captured','repelled'].includes(warfareView.operations[0].status));
+const warFleet=(await req(fl,'GET',undefined,a.cookie)).data.fleets.find(f=>f.id===recreated.data.id);
+assert.ok(warFleet.ships.every(s=>s.stats.fuel===0));
+warfareView=await warfareAct({action:'peaceOffer',warId:warfareId,governmentId:ga});
+warfareView=await warfareAct({action:'peaceResponse',warId:warfareId,governmentId:gb,accept:true});
+assert.equal(warfareView.wars[0].status,'peace');
+console.log('Galactic Warfare smoke checks passed');
+
 
 assert.equal((await req('/auth/logout','POST',undefined,player.cookie)).status,200);
 assert.equal((await req('/auth/me','GET',undefined,player.cookie)).status,401);

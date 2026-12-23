@@ -21,8 +21,8 @@ async function rights(db:DB,cid:string,u:User){
  return {gm:(u.isAdmin||gms[0]?.user_id===u.id)&&!member?.player_mode,player:players.slice(0,accessRules(p.tier).players).some(m=>m.user_id===u.id)&&!(p.mode==='manual'&&!p.gms),automatic:p.automatic,paused:p.mode==='automatic'&&!p.automatic};
 }
 type Rights=Awaited<ReturnType<typeof rights>>;
-type Vessel=OperationalShip & {name:string;site:string|null;siteKind:string|null;ownerUser:string|null;ownerActive:boolean;fleetId:string|null;serviceUsed:boolean;missionUsed:boolean};
-async function vessels(db:DB,cid:string,today:string,lock=false):Promise<Vessel[]>{
+export type Vessel=OperationalShip & {name:string;site:string|null;siteKind:string|null;ownerUser:string|null;ownerActive:boolean;fleetId:string|null;serviceUsed:boolean;missionUsed:boolean};
+export async function vessels(db:DB,cid:string,today:string,lock=false):Promise<Vessel[]>{
  const rows=await db.query("SELECT s.id,s.name,s.status,s.stats,s.location_id,ch.owner_id,ch.status AS owner_status,l.name AS site,l.kind AS site_kind,l.hidden,l.archived,fs.fleet_id, EXISTS(SELECT 1 FROM galactic_fleet_daily d WHERE d.ship_id=s.id AND d.day_key=? AND d.kind='service') AS serviced, EXISTS(SELECT 1 FROM galactic_fleet_daily d WHERE d.ship_id=s.id AND d.day_key=? AND d.kind='mission') AS missioned FROM ships s LEFT JOIN characters ch ON ch.id=s.owner_character_id AND ch.campaign_id=s.campaign_id LEFT JOIN galaxy_locations l ON l.id=s.location_id AND l.campaign_id=s.campaign_id LEFT JOIN galactic_fleet_ships fs ON fs.ship_id=s.id WHERE s.campaign_id=? ORDER BY s.name"+(lock?' FOR UPDATE':''),[today,today,cid]);
  const crew=await db.query("SELECT s.id AS ship_id,ch.id,ch.sheet FROM ships s JOIN characters ch ON ch.campaign_id=s.campaign_id AND ch.status='active' AND (s.owner_character_id=ch.id OR EXISTS(SELECT 1 FROM ship_crew sc WHERE sc.ship_id=s.id AND sc.character_id=ch.id)) WHERE s.campaign_id=?",[cid]);
  const ops=await db.query('SELECT ship_id,payload FROM ship_operations WHERE campaign_id=?',[cid]),battles=new Set(ops.filter((r:any)=>parse<any>(r.payload).battle?.status==='active').map((r:any)=>r.ship_id));
