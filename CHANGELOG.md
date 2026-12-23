@@ -1,3 +1,9 @@
+# v0.23.0 — Autonomous Game Master & Voice Experience
+- Shared AI GM on Play Table and fullscreen table, Dutch/English campaign language, existing continuity and NPC dialogue.
+- Optional self-hosted Piper voices and reviewed microphone transcription using local Whisper or existing Ollama.
+- One pending turn per campaign and 10-second cooldown; no daily turn cap. Existing campaign entitlements remain intact.
+- Additive MariaDB migration; existing turn history and player data preserved.
+
 # v0.22.0 — Galactic Intelligence & Espionage
 - Government agencies, agent recruitment, counter-intelligence levels, daily covert operations, detection, and security sweeps.
 - Abstract reconnaissance, wartime stability sabotage, influence, confidential proposals and shareable classified dossiers.

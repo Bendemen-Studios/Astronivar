@@ -9,7 +9,7 @@ type Machine={token:string|null;want:boolean;disposed:boolean;paused:boolean;upl
 const makeMachine=():Machine=>({token:null,want:false,disposed:false,paused:false,uploading:false,stopInProgress:false,recorder:null,timer:null,heartbeat:null,stream:null,mic:null,context:null,queue:[],signature:'',discard:false});
 const uuid=()=>crypto.randomUUID?.()??Array.from(crypto.getRandomValues(new Uint8Array(16)),(x,i)=>((i===4||i===6||i===8||i===10)?'-':'')+(i===6?(x&15)|64:i===8?(x&63)|128:x).toString(16).padStart(2,'0')).join('');
 const message=(e:unknown)=>e instanceof Error?e.message:String(e);
-async function wavClip(blob:Blob){
+export async function wavClip(blob:Blob){
  const ctx=new AudioContext();let decoded:AudioBuffer;try{decoded=await ctx.decodeAudioData(await blob.arrayBuffer());}finally{await ctx.close();}
  const frames=Math.max(1,Math.ceil(decoded.duration*16000));if(44+frames*2>NOTE_MAX_AUDIO)throw Error('Audio clip too long');
  const offline=new OfflineAudioContext(1,frames,16000),src=offline.createBufferSource();src.buffer=decoded;src.connect(offline.destination);src.start();const rendered=await offline.startRendering();

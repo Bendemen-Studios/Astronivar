@@ -58,3 +58,8 @@
 .political-dot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:8px;vertical-align:baseline}
 
 .admin-tabs{display:flex;flex-wrap:wrap;gap:.55rem;margin:0 0 1.25rem}.admin-stats{grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}.admin-stats .panel{margin:0}.admin-stats h2{margin:.5rem 0 0;font-size:1.75rem}.admin-table{overflow-x:auto;margin-top:1rem}.admin-table table{border-collapse:collapse;width:100%;text-align:left;min-width:730px}.admin-table td,.admin-table th{padding:12px 10px;border-bottom:1px solid rgba(140,160,190,.18);vertical-align:middle}.admin-table th{font-size:.8rem;color:var(--muted);font-weight:600}.admin-table td small{display:block;color:var(--muted);margin-top:4px}.admin-table .admin-selected{background:rgba(81,129,180,.12)}.admin-actions{display:flex;gap:6px;flex-wrap:wrap}.admin-actions button{white-space:nowrap;font-size:.8rem}
+
+.ai-gm-panel { margin-top: 1rem; }
+.ai-gm-history { max-height: 34rem; overflow-y: auto; margin: 1rem 0; }
+.ai-voice-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
+.ai-voice-controls audio { max-width: 100%; }
