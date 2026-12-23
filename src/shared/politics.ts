@@ -1,0 +1,16 @@
+export const governmentForms=['republic','council','monarchy'] as const;
+export type GovernmentForm=typeof governmentForms[number];
+export const politicalColors=['#60a5fa','#f59e0b','#34d399','#f472b6','#a78bfa','#fb7185','#22d3ee','#a3e635'] as const;
+export const treatyKinds=['alliance','trade','neutrality','peace','embargo'] as const;
+export type TreatyKind=typeof treatyKinds[number];
+export type Government={id:string;name:string;form:GovernmentForm;color:string;leader:string;members:string[];factionId:string|null;tax:number;treasury:number;stability:number;laws:string[];lastClaim:string|null};
+export type Treaty={id:string;from:string;to:string;kind:TreatyKind;status:'offered'|'active'|'rejected'|'ended';day:string};
+export type ProposalKind='tax'|'law'|'election';
+export type Proposal={id:string;governmentId:string;kind:ProposalKind;title:string;tax?:number;law?:string;candidate?:string;deadline:number;votes:Record<string,boolean>;status:'open'|'passed'|'rejected';result?:{yes:number;no:number;quorum:number}};
+export type PoliticalEvent={id:string;day:string;text:string;narrative?:string};
+export type PoliticalState={governments:Government[];territories:Record<string,string>;fleetAssignments:Record<string,string>;treaties:Treaty[];proposals:Proposal[];relations:Record<string,number>;events:PoliticalEvent[];automation:boolean;lastCycle:string|null};
+export type PoliticalCharacter={id:string;name:string};
+export type PoliticalSite={id:string;name:string;kind:string;x:number;y:number;governmentId:string|null;holdingCount:number};
+export type PoliticalFleet={id:string;name:string;governmentId:string|null};
+export type PoliticalView={revision:number;day:string;governments:(Government&{canGovern:boolean;canVote:boolean})[];sites:PoliticalSite[];fleets:PoliticalFleet[];characters:PoliticalCharacter[];eligibleCharacters:PoliticalCharacter[];factions:{id:string;name:string}[];treaties:Treaty[];proposals:(Omit<Proposal,'votes'>&{yes:number;no:number;mine:boolean|null;quorum:number})[];relations:Record<string,number>;events:PoliticalEvent[];automation:boolean;lastCycle:string|null;canCreate:boolean;gm:boolean;automatic:boolean;paused:boolean;ollama:boolean};
+export const relationKey=(a:string,b:string)=>[a,b].sort().join(':');

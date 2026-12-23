@@ -593,5 +593,26 @@ const recreated=await req(fl,'POST',createFleetBody,a.cookie);assert.equal(recre
 assert.equal((await req(fl+'/'+recreated.data.id,'POST',{action:'mission',kind:'patrol',revision:1,manualDie:20},a.cookie)).status,409);
 console.log('Galactic Fleets smoke checks passed');
 
+// Galactic Politics: check campaign access, revision, territory and diplomacy.
+const pp=fp+'/politics';
+let pv=await req(pp,'GET',undefined,a.cookie);assert.equal(pv.status,200);assert.equal(pv.data.revision,0);
+const pcreate={action:'create',revision:0,name:'Territory council',form:'council',color:'#60a5fa',leader:first.data.id,factionId:null};
+assert.equal((await req(pp,'POST',pcreate,player.cookie)).status,403);
+assert.equal((await req(pp,'POST',pcreate,a.cookie)).status,200);
+assert.equal((await req(pp,'POST',pcreate,a.cookie)).status,409);
+pv=await req(pp,'GET',undefined,a.cookie);const ga=pv.data.governments[0].id;
+const politicalAct=async payload=>{const before=await req(pp,'GET',undefined,a.cookie);const result=await req(pp,'POST',{...payload,revision:before.data.revision},a.cookie);assert.equal(result.status,200);return (await req(pp,'GET',undefined,a.cookie)).data;};
+pv=await politicalAct({...pcreate,name:'Second republic',form:'republic',leader:second.data.id,color:'#34d399'});
+const gb=pv.governments.find(g=>g.id!==ga).id;
+pv=await politicalAct({action:'territory',governmentId:ga,siteId:fsite.data.id,claim:true});
+assert.equal(pv.sites.find(s=>s.id===fsite.data.id).governmentId,ga);
+pv=await politicalAct({action:'treaty',governmentId:ga,targetId:gb,kind:'alliance'});
+pv=await politicalAct({action:'respond',treatyId:pv.treaties[0].id,accept:true});
+assert.equal(pv.treaties[0].status,'active');
+pv=await politicalAct({action:'proposeTax',governmentId:ga,tax:20,hours:1});
+assert.equal(pv.proposals[0].status,'open');
+assert.equal((await req(pp,'POST',{action:'vote',revision:pv.revision,proposalId:pv.proposals[0].id,yes:true},player.cookie)).status,200);
+console.log('Galactic Politics smoke checks passed');
+
 assert.equal((await req('/auth/logout','POST',undefined,player.cookie)).status,200);
 assert.equal((await req('/auth/me','GET',undefined,player.cookie)).status,401);

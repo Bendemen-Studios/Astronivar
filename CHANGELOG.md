@@ -1,3 +1,9 @@
+# v0.20.0 — Galactic Politics & Diplomacy
+- Government forms, councils, elections, laws, political map and territorial control.
+- Diplomacy, treaty offers, embargo enforcement, property taxes, state treasuries and subsidies.
+- Fleet/faction affiliation, persistent daily political simulation and optional local Ollama news narration.
+- Campaign/plan permission checks, revision guards, migration 032 and bilingual Core rulebooks 1.3.
+
 # v0.19.1 — Dashboard rendering fix
 - Give campaign page panels distinct React keys so Autonomous Galaxy and Intelligent Universe cannot duplicate the AI Game Master during reconciliation. Render story content first, then a single AI GM panel.
 - Replace module version badges with Available and Upcoming groups; only available modules have an Open button.

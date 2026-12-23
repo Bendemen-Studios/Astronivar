@@ -1,8 +1,18 @@
-# Astronivar — Campaign Command v0.19.1
+# Astronivar — Campaign Command v0.20.0
 
 Een zelfstandige Nederlandse/Engelse webapp voor een permanente tabletop
 space-opera-campagne, ontworpen voor zelfhosting. Compatibel met elke eigen
 campagnetijdlijn; officiële spelregels blijven extern. Een oorspronkelijk sciencefiction-universum met eigen facties, locaties en catalogus.
+
+## v0.20.0 — Galactic Politics & Diplomacy
+
+Open **Galaxy → Galactic Politics & Diplomacy**. Found governments with republic, council or monarchy rules; link original campaign factions, appoint or elect leaders, claim visible territories, affiliate eligible fleets and inspect the political map. Each government has its own council, stability, treasury and laws. Council ballots last 1–168 hours and are counted once per eligible account.
+
+- Alliances, trade, neutrality and peace require acceptance; unilateral embargoes block relevant members from buying or selling at controlled markets. Other treaties are narrative agreements, not price or combat modifiers.
+- Approved taxes (0–25%) transfer a portion of positive daily property profit to the state treasury. Subsidies debit that treasury and credit an eligible local holding owner. Ownership is unchanged.
+- Manual campaigns are GM-managed; in eligible automatic campaigns players may lead governments through their own active characters and claim a territory with an owned holding once per UTC day. The GM appoints other players to councils.
+- Daily political simulation resolves expired ballots and changes stability and relations. NPC leaders use bounded rule-based diplomatic decisions; optional local Ollama describes the resulting news without modifying game state. Automatic mode requires an eligible campaign plan.
+- Migration 032 is additive. Core rulebooks 1.3 cover the new rules in English and Dutch.
 
 ## v0.19.0 — Galactic Fleets
 

@@ -1,3 +1,4 @@
+import {enforcePoliticalEmbargo} from './politics-routes.js';
 import type {Express,Request,Response,NextFunction} from 'express';
 import {randomUUID} from 'node:crypto';
 import {z} from 'zod';
@@ -52,6 +53,7 @@ export function registerEconomyRoutes(app:Express,ctx:Context){
    if(previous.length){const p=previous[0];if(p.actor_id!==u.id||p.listing_id!==b.listingId||p.store_ref!==b.store||p.side!==b.side||Number(p.quantity)!==b.quantity||Number(p.unit_price)!==b.unitPrice||(b.side==='sell'&&p.item_id!==b.itemId))throw new AssetError(409,'Trade request conflict');return {id:String(p.id),total:Number(p.total),duplicate:true};}
    const rows=await conn.query(selection+' WHERE m.campaign_id=? AND m.id=? FOR UPDATE',[c.id,b.listingId]);if(!rows.length||(!canManage(c.role)&&!publicMarket(rows[0])))throw new AssetError(404,'Listing not found');
    const m=listing(rows[0]);if(m.blocked)throw new AssetError(400,'Market blocked');
+   await enforcePoliticalEmbargo(conn,c.id,m.locationId,b.store);
    if(m.revision!==b.revision)throw new AssetError(409,'Listing changed; reopen before saving');
    const store=await lockedStore(conn,c,b.store,treasury);if(!canUseStore(c.role,u.id,store,b.store))throw new AssetError(403,'Insufficient permissions');
    if(!canManage(c.role)){

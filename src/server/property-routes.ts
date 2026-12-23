@@ -1,3 +1,4 @@
+import {collectPoliticalTax} from './politics-routes.js';
 import type {Express,Request,Response,NextFunction} from 'express';
 import type {PoolConnection} from 'mariadb';
 import {randomUUID} from 'node:crypto';
@@ -37,7 +38,9 @@ async function mutate(db:PoolConnection,c:Campaign,u:User,r:any,b:HoldingAction,
  if(b.action==='automation'){actor=b.enabled?u.id:null;due=b.enabled?(result.state.lastCycle===day?nextDay(day):Date.now()):null;}
  if(b.action==='cycle'&&actor)due=nextDay(day);
  if(result.archived){actor=null;due=null;}
- await ledger(db,c,u,s,result.balance,result.delta,'Property '+r.name+': '+result.message);
+ const tax=b.action==='cycle'?await collectPoliticalTax(db,c.id,r.location_id,result.delta):0;
+ if(tax)result.state.log=[day+' · Political tax: -'+tax+' cr',...result.state.log].slice(0,40);
+ await ledger(db,c,u,s,result.balance-tax,result.delta-tax,'Property '+r.name+': '+result.message+(tax?' · tax '+tax+' cr':''));
  await db.query('UPDATE galactic_holdings SET revision=revision+1,payload=?,archived=?,automation_actor=?,due_ms=? WHERE id=? AND campaign_id=?',[JSON.stringify(result.state),result.archived,actor,due,r.id,c.id]);
  return s.ownerId;
 }
