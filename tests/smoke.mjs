@@ -641,6 +641,17 @@ warfareView=await warfareAct({action:'peaceOffer',warId:warfareId,governmentId:g
 warfareView=await warfareAct({action:'peaceResponse',warId:warfareId,governmentId:gb,accept:true});
 assert.equal(warfareView.wars[0].status,'peace');
 console.log('Galactic Warfare smoke checks passed');
+// Espionage access, empty-state projection, stale write and server-side budget guards.
+const spyPath=fp+'/espionage';
+const spyView=(await req(spyPath,'GET',undefined,a.cookie));assert.equal(spyView.status,200);
+assert.deepEqual(spyView.data.agencies,[]);assert.deepEqual(spyView.data.documents,[]);
+assert.equal((await req(spyPath,'GET',undefined,player.cookie)).status,200);
+assert.equal((await req(spyPath,'POST',{action:'upgrade',governmentId:ga,revision:spyView.data.revision},player.cookie)).status,403);
+assert.equal((await req(spyPath,'POST',{action:'upgrade',governmentId:ga,revision:spyView.data.revision-1},a.cookie)).status,409);
+assert.equal((await req(spyPath,'POST',{action:'upgrade',governmentId:ga,revision:spyView.data.revision},a.cookie)).status,409);
+assert.equal((await req('/admin/overview','GET',undefined,player.cookie)).status,403);
+console.log('Galactic Intelligence & Espionage smoke checks passed');
+
 
 
 assert.equal((await req('/auth/logout','POST',undefined,player.cookie)).status,200);

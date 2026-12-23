@@ -1,3 +1,4 @@
+import {registerEspionage} from "./espionage-routes.js";
 import {registerWarfare} from './warfare-routes.js';
 import {adminOverview} from './admin-overview.js';
 import {registerPolitics,startPolitics} from './politics-routes.js';
@@ -216,6 +217,7 @@ registerIndustry(app,{requireUser,campaign,notify});
 registerProperty(app,{requireUser,campaign,notify});
 registerFleets(app,{requireUser,campaign,notify});
 registerWarfare(app,{requireUser,campaign,notify});
+registerEspionage(app,{requireUser,campaign,notify});
 registerPolitics(app,{requireUser,campaign,notify});
 registerLegacyQuests(app,{requireUser,campaign,notify});
 registerAiGm(app,{requireUser,campaign,notify});

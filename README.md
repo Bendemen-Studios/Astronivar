@@ -1,8 +1,20 @@
-# Astronivar — Campaign Command v0.21.0
+# Astronivar — Campaign Command v0.22.0
 
 Een zelfstandige Nederlandse/Engelse webapp voor een permanente tabletop
 space-opera-campagne, ontworpen voor zelfhosting. Compatibel met elke eigen
 campagnetijdlijn; officiële spelregels blijven extern. Een oorspronkelijk sciencefiction-universum met eigen facties, locaties en catalogus.
+
+## v0.22.0 — Galactic Intelligence & Espionage
+
+Open **Galaxy → Galactic Intelligence & Espionage**. Establish a government agency (100 × new level, max 3), recruit active government characters (50 credits, max 12), and upgrade counter-intelligence (75 × new level, max 3). The state treasury is funded through existing political taxes. The GM manages the module in manual mode; eligible automatic leaders manage their own agency and own recruited characters.
+
+- Recon (60 cr) reports a snapshot of government resources, stability, visible territory count, fleet affiliations and counter level. Sabotage (100 cr, active war only) reduces stability by 3. Influence (80 cr) increases bilateral relations by 5. All are abstract fictional game actions.
+- Server rolls d20 + agency level against DC 12 + twice target counter level. A separate detection d20 + twice counter level at least the mission total exposes the agent and lowers relations by 10 once. One operation per agency and agent per UTC date, costs apply even on failure.
+- Counter-intelligence sweep (40 cr, once daily, counter level ≥1) tests d20 + twice counter level against 14 + launch agency level of the oldest unexposed incoming operation from the last seven UTC dates.
+- Confidential backchannels can be accepted (+5 relations), rejected or withdrawn without forming a treaty. Classified documents can be shared, revoked and deleted. The GM and current authorized leaders see their government records; defenders see exposed agents only. No private records go to AI or public event logs. Public treasury/stability/relation changes are visible.
+- Campaign access, shared revision and locked politics transaction protect writes. No new database migration; older campaigns initialize lazily. Operation/sweep histories are bounded.
+- Gifting is now exclusively on the platform Admin Dashboard; both gift cards are removed from ordinary campaign settings. Existing effective tiers and purchase protection remain unchanged. Non-platform-admin users cannot navigate to the admin page.
+- Bilingual encrypted Core rulebooks 1.5 include the new mechanics.
 
 ## v0.21.0 — Galactic Warfare
 

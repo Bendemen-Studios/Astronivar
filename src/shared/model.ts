@@ -21,12 +21,12 @@ export const moduleRegistry = [
  ['legacy','Nalatenschap en families','Legacy & families','available'],['global','Wereldmissies','Global Missions','available'],['multiplayer','Multiplayer','Multiplayer','available'],['community','Meet & Play','Meet & Play','available'],['universe','Universumbouwer','Universe Builder','available'],['world','Galactische wereld','Galactic World','available'],['intelligence','Intelligent universum','Intelligent Universe','available'],['toolkit','GM Toolkit & huisregels','GM Toolkit & House Rules','available'],['backups','Back-up dashboard','Backup dashboard','upcoming'],
  ['property','Stations, kolonies & vastgoed','Stations, Colonies & Property','available'],['fleets','Vloten','Fleets','available'],
  ['politics','Politiek & diplomatie','Politics & Diplomacy','available'],['warfare','Galactische oorlogen','Galactic Warfare','available'],
- ['research','Onderzoek','Research','upcoming'],['crafting','Productie','Crafting','upcoming']
+ ['espionage','Galactische inlichtingen & spionage','Galactic Intelligence & Espionage','available'],['research','Onderzoek','Research','upcoming'],['crafting','Productie','Crafting','upcoming']
 ] as const;
 export type ModuleStatus='available'|'upcoming';
 export type AvailableModuleId=Extract<(typeof moduleRegistry)[number],readonly [string,string,string,'available']>[0];
 
-export const VERSION='0.21.0';
+export const VERSION='0.22.0';
 export type CharacterStatus='active'|'retired'|'deceased';
 export type Rating={name:string;value:number};
 export type Sheet={progression?:Progression;health:number;maxHealth:number;strain:number;maxStrain:number;attributes:Rating[];skills:Rating[];notes:string};

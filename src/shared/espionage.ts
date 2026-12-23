@@ -1,0 +1,11 @@
+export const covertKinds=['recon','sabotage','influence'] as const;
+export type CovertKind=typeof covertKinds[number];
+export const covertCosts:Record<CovertKind,number>={recon:60,sabotage:100,influence:80};
+export type Agency={governmentId:string;level:number;counter:number;agents:string[];lastMission:string|null;lastSweep:string|null};
+export type CovertOperation={id:string;from:string;to:string;agentId:string;kind:CovertKind;day:string;level:number;roll:number;difficulty:number;detectionRoll:number;success:boolean;exposed:boolean;exposedDay?:string;report?:{stability:number;treasury:number;territories:number;fleets:number;counter:number}};
+export type Sweep={id:string;governmentId:string;day:string;roll:number;exposedId?:string};
+export type Backchannel={id:string;from:string;to:string;message:string;day:string;status:'offered'|'accepted'|'rejected'|'withdrawn'};
+export type ClassifiedDocument={id:string;governmentId:string;title:string;body:string;day:string;sharedWith:string[]};
+export type EspionageState={agencies:Agency[];operations:CovertOperation[];sweeps:Sweep[];channels:Backchannel[];documents:ClassifiedDocument[]};
+export const freshEspionage=():EspionageState=>({agencies:[],operations:[],sweeps:[],channels:[],documents:[]});
+export type EspionageView={revision:number;day:string;gm:boolean;paused:boolean;governments:{id:string;name:string;canGovern:boolean;canRead:boolean;treasury:number;eligibleAgents:{id:string;name:string}[]}[];agencies:Agency[];operations:CovertOperation[];exposures:{id:string;from:string;to:string;kind:CovertKind;agentId:string;agentName:string;day:string;exposedDay:string}[];sweeps:Sweep[];channels:Backchannel[];documents:ClassifiedDocument[];wars:{attacker:string;defender:string}[]};

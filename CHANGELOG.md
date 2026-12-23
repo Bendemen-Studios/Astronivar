@@ -1,3 +1,10 @@
+# v0.22.0 — Galactic Intelligence & Espionage
+- Government agencies, agent recruitment, counter-intelligence levels, daily covert operations, detection, and security sweeps.
+- Abstract reconnaissance, wartime stability sabotage, influence, confidential proposals and shareable classified dossiers.
+- Server-side dice and campaign-revision checks, restricted projections; no secret records are sent to AI or public logs.
+- Remove both gifting cards from campaign plans; central admin-only gifting and explicit admin navigation guard.
+- English/Dutch Core rulebooks 1.5; no new DB migration.
+
 # v0.21.0 — Galactic Warfare
 - Government war declarations, fortifications, market blockades and territorial assaults with fleet resources and damage.
 - War logs, victories, peace offers, surrender and political territorial control.
