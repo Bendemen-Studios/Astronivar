@@ -9,22 +9,24 @@ export type Dashboard = {campaign:Campaign;members:Member[];events:EventRecord[]
 export const canManage=(role:Role)=>['admin','gm','assistant_gm'].includes(role);
 export const canManageMembers=(role:Role)=>['admin','gm'].includes(role);
 export const moduleRegistry = [
- ['characters','Personages','Characters','0.12'],['dice','Dobbelstenen','Dice roller','0.2'],
- ['inventory','Inventaris','Inventory','0.3'],['banking','Bankieren','Banking','0.3'],
- ['galaxy','Galaxykaart','Galaxy map','0.4'],['ships','Ruimteschepen','Ships','0.14'],
- ['catalog','Catalogus','Catalog','0.4.1'],['live','Speeltafel','Play table','0.4.1'],
- ['missions','Missies','Missions','0.5'],['factions','Facties','Factions','0.5'],
- ['npcs','NPC-beheer','NPC management','0.5'],['combat','Gevechten & battlemap','Encounters & battlemap','0.5'],['table','Tafelweergave','Table display','0.5'],['history','Geschiedenis','History','0.5'],
- ['economy','Economie','Economy','0.6'],['trade','Handel','Trade','0.6'],
- ['businesses','Bedrijven','Businesses','0.7'],['industry','Galactische industrie','Galactic Industries','0.15'],['staff','Personeel','Staff','0.7'],
- ['autonomy','Autonomous Galaxy','Autonomous Galaxy','0.8'],
- ['legacy','Nalatenschap en families','Legacy & families','0.9'],['global','Wereldmissies','Global Missions','0.10'],['multiplayer','Multiplayer','Multiplayer','0.10'],['community','Meet & Play','Meet & Play','0.14.2'],['universe','Universumbouwer','Universe Builder','0.16'],['world','Galactische wereld','Galactic World','0.11'],['intelligence','Intelligent universum','Intelligent Universe','0.13'],['toolkit','GM Toolkit & huisregels','GM Toolkit & House Rules','0.17'],['backups','Back-up dashboard','Backup dashboard','1.0'],
- ['property','Stations, kolonies & vastgoed','Stations, Colonies & Property','0.18'],['fleets','Vloten','Fleets','0.19'],
- ['politics','Politiek','Politics','2.1'],['warfare','Oorlogen','Warfare','2.2'],
- ['research','Onderzoek','Research','2.2'],['crafting','Productie','Crafting','2.2']
+ ['characters','Personages','Characters','available'],['dice','Dobbelstenen','Dice roller','available'],
+ ['inventory','Inventaris','Inventory','available'],['banking','Bankieren','Banking','available'],
+ ['galaxy','Galaxykaart','Galaxy map','available'],['ships','Ruimteschepen','Ships','available'],
+ ['catalog','Catalogus','Catalog','available'],['live','Speeltafel','Play table','available'],
+ ['missions','Missies','Missions','available'],['factions','Facties','Factions','available'],
+ ['npcs','NPC-beheer','NPC management','available'],['combat','Gevechten & battlemap','Encounters & battlemap','available'],['table','Tafelweergave','Table display','available'],['history','Geschiedenis','History','available'],
+ ['economy','Economie','Economy','available'],['trade','Handel','Trade','available'],
+ ['businesses','Bedrijven','Businesses','available'],['industry','Galactische industrie','Galactic Industries','available'],['staff','Personeel','Staff','available'],
+ ['autonomy','Autonomous Galaxy','Autonomous Galaxy','available'],
+ ['legacy','Nalatenschap en families','Legacy & families','available'],['global','Wereldmissies','Global Missions','available'],['multiplayer','Multiplayer','Multiplayer','available'],['community','Meet & Play','Meet & Play','available'],['universe','Universumbouwer','Universe Builder','available'],['world','Galactische wereld','Galactic World','available'],['intelligence','Intelligent universum','Intelligent Universe','available'],['toolkit','GM Toolkit & huisregels','GM Toolkit & House Rules','available'],['backups','Back-up dashboard','Backup dashboard','upcoming'],
+ ['property','Stations, kolonies & vastgoed','Stations, Colonies & Property','available'],['fleets','Vloten','Fleets','available'],
+ ['politics','Politiek','Politics','upcoming'],['warfare','Oorlogen','Warfare','upcoming'],
+ ['research','Onderzoek','Research','upcoming'],['crafting','Productie','Crafting','upcoming']
 ] as const;
+export type ModuleStatus='available'|'upcoming';
+export type AvailableModuleId=Extract<(typeof moduleRegistry)[number],readonly [string,string,string,'available']>[0];
 
-export const VERSION='0.19.0';
+export const VERSION='0.19.1';
 export type CharacterStatus='active'|'retired'|'deceased';
 export type Rating={name:string;value:number};
 export type Sheet={progression?:Progression;health:number;maxHealth:number;strain:number;maxStrain:number;attributes:Rating[];skills:Rating[];notes:string};

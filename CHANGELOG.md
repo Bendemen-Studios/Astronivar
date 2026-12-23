@@ -1,3 +1,8 @@
+# v0.19.1 — Dashboard rendering fix
+- Give campaign page panels distinct React keys so Autonomous Galaxy and Intelligent Universe cannot duplicate the AI Game Master during reconciliation. Render story content first, then a single AI GM panel.
+- Replace module version badges with Available and Upcoming groups; only available modules have an Open button.
+- Add regression coverage for unique panel keys and module availability.
+
 # v0.19.0 — Galactic Fleets
 - Persistent fleet management, ship rosters and commanders, coordinated journeys and daily patrol, transport, escort and survey missions.
 - Fleet service, credit ledger integration, per-ship daily limits, campaign isolation and automatic-mode permission checks.

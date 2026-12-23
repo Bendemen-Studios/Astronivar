@@ -1,4 +1,4 @@
-# Astronivar — Campaign Command v0.19.0
+# Astronivar — Campaign Command v0.19.1
 
 Een zelfstandige Nederlandse/Engelse webapp voor een permanente tabletop
 space-opera-campagne, ontworpen voor zelfhosting. Compatibel met elke eigen
