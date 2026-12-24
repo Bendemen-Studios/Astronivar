@@ -77,3 +77,5 @@
 button.danger{background:#a82c3d;color:#fff;border:1px solid #d45d6b;border-radius:8px;padding:10px 16px;font-weight:700}button.danger:disabled{opacity:.5;cursor:not-allowed}
 
 .galaxy-view-switch{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 24px;padding-bottom:12px;border-bottom:1px solid var(--border)}.galaxy-view-switch button{flex:1 1 155px;text-align:center;min-height:44px}.galaxy-view-switch button[aria-pressed=true]{font-weight:700}
+
+.downloads-page .page-heading{align-items:flex-start}.downloads-page .history-card h2,.download-card h2{margin-top:0}.download-card .tag{align-self:flex-start}.download-card .primary{margin-top:auto;text-align:center}.downloads-grid{grid-template-columns:repeat(auto-fit,minmax(min(224px,100%),1fr))}.downloads-page a.primary{color:#111827;text-decoration:none}.downloads-page a.outline{text-decoration:none}

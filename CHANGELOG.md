@@ -1,3 +1,9 @@
+## 0.23.3 — Licensed Downloads
+
+- Dedicated bilingual /downloads page with license status, Core assets and available English/Dutch rulebooks.
+- Licenses page retains checkout and subscription management; downloads have their own navigation and sign-in return.
+- Existing server-side license checks remain mandatory; private license responses and downloads are not cached.
+
 ## 0.23.2 — Intelligent Galaxy
 
 - Combine Autonomous Galaxy and Intelligent Universe into one bilingual menu and module-directory entry.

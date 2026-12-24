@@ -1,0 +1,15 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createElement} from 'react';
+import {renderToStaticMarkup} from 'react-dom/server';
+import {readFileSync} from 'node:fs';
+import {DownloadsContent} from '../src/client/downloads.js';
+import {hasDownloadAccess,type LicenseAccount,type Contract} from '../src/client/license-account.js';
+const contract:Contract={id:'test',tier:'basic',testMode:false,status:'paid',paidUntil:200,active:true,cancelRequested:false,renewalStopped:false,renewalSet:true,revoked:false,indieIneligible:false};
+const render=(state:Parameters<typeof DownloadsContent>[0]['state'],nl=false)=>renderToStaticMarkup(createElement(DownloadsContent,{nl,state,retry:()=>{}}));
+const account=(free:boolean,commercial:Contract[]=[]):LicenseAccount=>({free,commercial,rulebooks:{en:true,nl:false}});
+test('download catalog gives guests a sign-in route and no file links',()=>{const html=render({kind:'guest'});assert.match(html,/next=downloads/);assert.doesNotMatch(html,/href="\/api\/licenses\//);});
+test('unlicensed, expired and revoked accounts cannot access downloads',()=>{for(const a of [account(false),account(false,[{...contract,active:false}]),account(false,[{...contract,active:false,revoked:true}])]){assert.equal(hasDownloadAccess(a),false);assert.doesNotMatch(render({kind:'account',account:a}),/href="\/api\/licenses\//);}});
+test('free and active license accounts get the asset pack and available rulebook only',()=>{for(const a of [account(true),account(false,[contract])]){const html=render({kind:'account',account:a},true);assert.match(html,/href="\/api\/licenses\/download"/);assert.match(html,/href="\/api\/licenses\/rulebook\/en"/);assert.doesNotMatch(html,/href="\/api\/licenses\/rulebook\/nl"/);assert.match(html,/Tijdelijk niet beschikbaar/);}});
+test('license verification failure does not expose file links',()=>{assert.match(render({kind:'error',message:'Offline'}),/Try again/);assert.doesNotMatch(render({kind:'error'}),/href="\/api\/licenses\//);});
+test('dedicated page is routed and existing file endpoints still use server-side license authorization',()=>{const server=readFileSync('src/server/index.ts','utf8'),routes=readFileSync('src/server/ip-license-routes.ts','utf8'),shell=readFileSync('src/client/legal.tsx','utf8');assert.match(server,/'\/licenses','\/downloads','\/donate'/);assert.match(shell,/downloads\?<DownloadsPage/);assert.match(routes,/const u=await requireUser\(req\);const grant=await downloadGrant\(u.id\)/);assert.match(routes,/const u=await requireUser\(req\);await downloadGrant\(u.id\)/);});
