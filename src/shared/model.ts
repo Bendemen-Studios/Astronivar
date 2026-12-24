@@ -17,8 +17,7 @@ export const moduleRegistry = [
  ['npcs','NPC-beheer','NPC management','available'],['combat','Gevechten & battlemap','Encounters & battlemap','available'],['table','Tafelweergave','Table display','available'],['history','Geschiedenis','History','available'],
  ['economy','Economie','Economy','available'],['trade','Handel','Trade','available'],
  ['businesses','Bedrijven','Businesses','available'],['industry','Galactische industrie','Galactic Industries','available'],['staff','Personeel','Staff','available'],
- ['autonomy','Autonomous Galaxy','Autonomous Galaxy','available'],
- ['legacy','Nalatenschap en families','Legacy & families','available'],['global','Wereldmissies','Global Missions','available'],['multiplayer','Multiplayer','Multiplayer','available'],['community','Meet & Play','Meet & Play','available'],['universe','Universumbouwer','Universe Builder','available'],['world','Galactische wereld','Galactic World','available'],['intelligence','Intelligent universum','Intelligent Universe','available'],['toolkit','GM Toolkit & huisregels','GM Toolkit & House Rules','available'],['backups','Back-up dashboard','Backup dashboard','upcoming'],
+ ['legacy','Nalatenschap en families','Legacy & families','available'],['global','Wereldmissies','Global Missions','available'],['multiplayer','Multiplayer','Multiplayer','available'],['community','Meet & Play','Meet & Play','available'],['universe','Universumbouwer','Universe Builder','available'],['world','Galactische wereld','Galactic World','available'],['intelligence','Intelligente Melkweg','Intelligent Galaxy','available'],['toolkit','GM Toolkit & huisregels','GM Toolkit & House Rules','available'],['backups','Back-up dashboard','Backup dashboard','upcoming'],
  ['property','Stations, kolonies & vastgoed','Stations, Colonies & Property','available'],['fleets','Vloten','Fleets','available'],
  ['politics','Politiek & diplomatie','Politics & Diplomacy','available'],['warfare','Galactische oorlogen','Galactic Warfare','available'],
  ['espionage','Galactische inlichtingen & spionage','Galactic Intelligence & Espionage','available'],['research','Onderzoek','Research','upcoming'],['crafting','Productie','Crafting','upcoming']
@@ -26,7 +25,7 @@ export const moduleRegistry = [
 export type ModuleStatus='available'|'upcoming';
 export type AvailableModuleId=Extract<(typeof moduleRegistry)[number],readonly [string,string,string,'available']>[0];
 
-export const VERSION='0.23.1';
+export const VERSION='0.23.2';
 export type CharacterStatus='active'|'retired'|'deceased';
 export type Rating={name:string;value:number};
 export type Sheet={progression?:Progression;health:number;maxHealth:number;strain:number;maxStrain:number;attributes:Rating[];skills:Rating[];notes:string};

@@ -32,3 +32,12 @@ test('AI Game Master is rendered exactly once as a shared adjunct to the story p
  assert.notEqual(panels.get('AiGm')?.[0],panels.get('Autonomy')?.[0]);
  assert.notEqual(panels.get('AiGm')?.[0],panels.get('IntelligentUniverse')?.[0]);
 });
+
+test('Intelligent Galaxy has a single menu entry and preserves access to all three views',()=>{
+ const text=source.getFullText();
+ assert.match(text,/keys:\['intelligence','npcs','factions'/);
+ assert.doesNotMatch(text,/\['autonomy','✦'/);
+ assert.match(text,/if\(p==='autonomy'\)\{setGalaxyView\('simulation'\);p='intelligence';\}/);
+ for(const view of ['story','simulation','gm'])assert.ok(text.includes("galaxyView==='"+view+"'"));
+ assert.ok(text.includes("||page==='live')"));
+});

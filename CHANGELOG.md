@@ -1,3 +1,9 @@
+## 0.23.2 — Intelligent Galaxy
+
+- Combine Autonomous Galaxy and Intelligent Universe into one bilingual menu and module-directory entry.
+- Tabs for story and memory, world simulation and AI Game Master; the world simulation shortcut opens the correct tab.
+- Existing campaign data, permissions, AI features and Play Table remain unchanged.
+
 ## 0.23.1 — Branding, discovery and campaign cleanup
 
 - Official Astronivar branding, favicon and Apple Touch icon.
