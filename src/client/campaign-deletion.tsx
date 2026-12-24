@@ -1,0 +1,14 @@
+import {useEffect,useState} from 'react';
+import {tr,type Props} from './story';
+type Status={allowed:boolean;queued:boolean;state:'ready'|'scheduled'|'cancel-first';paidUntil:number};
+export function CampaignDeletion({campaign,lang,api,report,refreshKey,onDeleted}:Props&{onDeleted:()=>Promise<void>}){
+ const t=(nl:string,en:string)=>tr(lang,nl,en),path='/campaigns/'+campaign.id;
+ const [status,setStatus]=useState<Status|null>(null),[confirmation,setConfirmation]=useState(''),[busy,setBusy]=useState(false);
+ const reload=()=>api<Status>(path+'/deletion').then(setStatus);
+ useEffect(()=>{let stale=false;void api<Status>(path+'/deletion').then(s=>{if(!stale)setStatus(s);}).catch(report);return()=>{stale=true;};},[path,refreshKey]);
+ if(!status?.allowed)return null;
+ async function remove(){if(!confirm(t('Definitief bevestigen? Deze actie kan niet ongedaan worden gemaakt.','Confirm permanently? This cannot be undone.')))return;setBusy(true);try{const result=await api<{deleted:boolean;scheduled:boolean}>(path,'DELETE',{confirmation});if(result.deleted)await onDeleted();else{setConfirmation('');await reload();}}catch(e){report(e);}finally{setBusy(false);}}
+ return <section className="panel form-panel"><h2>{t('Campagne verwijderen','Delete campaign')}</h2><p>{t('Alle spelgegevens, personages en geschiedenis worden definitief verwijderd. Vereiste betaalgegevens blijven bewaard.','All game data, characters and history will be permanently deleted. Required financial records are retained.')}</p>
+ {status.state==='cancel-first'?<p>{t('Zeg eerst het abonnement op of annuleer de openstaande betaling via Campagneplan.','Cancel the subscription or pending checkout in Campaign plan first.')}</p>:status.queued?<><p>{t('Verwijdering is gepland zodra de betaalperiode verstreken is en de betaling is afgehandeld.','Deletion is scheduled once the paid period ends and payment is settled.')}</p><button className="outline" disabled={busy} onClick={async()=>{setBusy(true);try{await api(path+'/deletion','DELETE');await reload();}catch(e){report(e);}finally{setBusy(false);}}}>{t('Verwijdering annuleren','Cancel scheduled deletion')}</button></>:<><p>{status.state==='scheduled'?t('Je campagne blijft beschikbaar tot het einde van de betaalperiode.','Your campaign remains available until the paid period ends.'):t('Deze actie is onomkeerbaar.','This action is irreversible.')}</p><label>{t('Typ de exacte campagnenaam ter bevestiging','Type the exact campaign name to confirm')}<input value={confirmation} onChange={e=>setConfirmation(e.target.value)} placeholder={campaign.name}/></label><button className="danger" disabled={busy||confirmation!==campaign.name} onClick={()=>void remove()}>{status.state==='scheduled'?t('Verwijdering plannen','Schedule deletion'):t('Campagne definitief verwijderen','Permanently delete campaign')}</button></>}
+ </section>;
+}

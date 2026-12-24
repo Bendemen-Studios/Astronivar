@@ -196,6 +196,7 @@ export function registerCampaignPlans(app:Express,ctx:Ctx){
   if(providerMode()==='live'&&!mailReady())throw new AssetError(503,'Checkout unavailable until legal email delivery is configured');
   // Persist the attempt before external requests so a retry uses the same idempotency keys.
   await transaction(c.id,async db=>{
+   const [deletion]=await db.query('SELECT campaign_id FROM campaign_deletion_queue WHERE campaign_id=?',[c.id]);if(deletion)throw new AssetError(409,'Cancel the planned campaign deletion before purchasing a plan');
    const p=await planState(db,c.id);if(!p.members.some(m=>m.user_id===u.id&&m.role!=='spectator'))throw new AssetError(403,'Campaign participant required');
    await db.query("UPDATE user_safety SET adult_confirmed_at=COALESCE(adult_confirmed_at,CURRENT_TIMESTAMP) WHERE user_id=?",[u.id]);
    const b=p.billing;

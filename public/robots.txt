@@ -1,0 +1,6 @@
+User-agent: *
+Disallow: /api/
+Disallow: /socket.io/
+Allow: /
+
+Sitemap: https://astronivar.com/sitemap.xml

@@ -1,3 +1,11 @@
+## 0.23.1 — Branding, discovery and campaign cleanup
+
+- Official Astronivar branding, favicon and Apple Touch icon.
+- Crawlable English and Dutch introduction pages, canonical URLs, language alternates, social metadata, sitemap and robots.txt.
+- Campaign owners and administrators can delete campaigns with explicit confirmation; cancelled paid campaigns wait until the paid term expires and billing evidence is preserved.
+- Game masters can delete encounters, finished sessions and campaign log entries.
+- Removed the outdated next-expansion card.
+
 # v0.23.0 — Autonomous Game Master & Voice Experience
 - Shared AI GM on Play Table and fullscreen table, Dutch/English campaign language, existing continuity and NPC dialogue.
 - Optional self-hosted Piper voices and reviewed microphone transcription using local Whisper or existing Ollama.

@@ -1,3 +1,4 @@
+import {deletionStatus,deleteCampaign,cancelDeletion,startCampaignDeletion} from './campaign-deletion.js';
 import {registerEspionage} from "./espionage-routes.js";
 import {registerWarfare} from './warfare-routes.js';
 import {adminOverview} from './admin-overview.js';
@@ -63,6 +64,8 @@ const secure=process.env.COOKIE_SECURE==='true';
 const sessionMs=7*24*60*60*1000;
 const io=new Server(server,{allowRequest:(req,done)=>done(null,!req.headers.origin||req.headers.origin===origin)});
 app.disable('x-powered-by');
+app.use('/api',(_req,res,next)=>{res.set('X-Robots-Tag','noindex, nofollow');next();});
+app.use((req,res,next)=>{if(req.query.table||req.query.billing)res.set('X-Robots-Tag','noindex, nofollow');next();});
 app.set('trust proxy',Number(process.env.TRUST_PROXY||0));
 const publicLegal=legalConfig();
 app.use(helmet({strictTransportSecurity:secure?undefined:false,contentSecurityPolicy:{directives:{upgradeInsecureRequests:secure?[]:null,connectSrc:["'self'",origin,...(publicLegal.ga4?['https://*.google-analytics.com','https://*.analytics.google.com','https://*.googletagmanager.com']:[])],scriptSrc:["'self'",...(publicLegal.ga4?['https://www.googletagmanager.com']:[])],imgSrc:["'self'",'data:',...(publicLegal.ga4?['https://*.google-analytics.com','https://*.googletagmanager.com']:[])]}}}));
@@ -185,6 +188,10 @@ app.patch('/api/campaigns/:id',route(async(req,res)=>{
 app.post('/api/campaigns/:id/events',route(async(req,res)=>{
  const u=await requireUser(req),c=await campaign(u,req.params.id);ensure(canManage(c.role));const b=z.object({message:short(500),privateToGm:z.boolean().default(false)}).parse(req.body);await event(c.id,u,b.message,b.privateToGm);await notify(c.id,b.privateToGm);res.status(201).json({ok:true});
 }));
+app.get('/api/campaigns/:id/deletion',route(async(req,res)=>{const u=await requireUser(req),c=await campaign(u,req.params.id);res.json(await deletionStatus(c.id,u));}));
+app.delete('/api/campaigns/:id',route(async(req,res)=>{const u=await requireUser(req),c=await campaign(u,req.params.id);const b=z.object({confirmation:z.string().min(1).max(200)}).parse(req.body);const result=await deleteCampaign(c.id,u,b.confirmation);await notify(c.id);res.json(result);}));
+app.delete('/api/campaigns/:id/deletion',route(async(req,res)=>{const u=await requireUser(req),c=await campaign(u,req.params.id);await cancelDeletion(c.id,u);await notify(c.id);res.json({ok:true});}));
+app.delete('/api/campaigns/:id/events/:eventId',route(async(req,res)=>{const u=await requireUser(req),c=await campaign(u,req.params.id);ensure(canManage(c.role));const id=z.string().uuid().parse(req.params.eventId);await transaction(c.id,async db=>{const r=await db.query('DELETE FROM campaign_events WHERE campaign_id=? AND id=?',[c.id,id]);if(!r.affectedRows)throw new HttpError(404,'Event not found');});await notify(c.id);res.json({ok:true});}));
 app.put('/api/campaigns/:id/members',route(async(req,res)=>{
  const u=await requireUser(req),c=await campaign(u,req.params.id);ensure(canManageMembers(c.role));
  const b=z.object({email:z.string().email().transform(x=>x.toLowerCase()),role:roleSchema}).parse(req.body);
@@ -242,7 +249,7 @@ registerStoryRoutes(app,{requireUser,campaign,notify,fail:(status,message)=>{thr
 app.use('/api',(_req,res)=>{res.status(404).json({error:'Not found'});});
 app.use(express.static(resolve('dist/client'),{setHeaders:(res,file)=>{if(file.endsWith('/index.html'))res.setHeader('Cache-Control','no-store');}}));
 app.use('/assets',(_req,res)=>{res.status(404).send('Asset not found; reload the page');});
-app.get('*',(_req,res)=>{res.set('Cache-Control','no-store');res.sendFile(resolve('dist/client/index.html'));});
+app.get('*',(req,res)=>{const path=req.path.replace(/\/$/,'')||'/';if(!['/','/terms','/privacy','/disclaimer','/imprint','/cookies','/guidelines','/report','/licenses','/donate'].includes(path)){res.set('X-Robots-Tag','noindex');res.status(404).send('Page not found');return;}if(path!=='/')res.set('X-Robots-Tag','noindex');res.set('Cache-Control','no-store');res.sendFile(resolve('dist/client/index.html'));});
 app.use((err:any,_req:Request,res:Response,_next:NextFunction)=>{
  if(err instanceof HttpError||err instanceof AssetError||err instanceof GalaxyError){res.status(err.status).json({error:err.message});return;}
  if(err instanceof ZodError){res.status(400).json({error:err.issues.map(i=>i.path.join('.')+': '+i.message).join('; ')});return;}
@@ -266,6 +273,7 @@ startProperty(notify);
 startPolitics(notify);
 startLegalMail();
 startWithdrawalQueue();
+startCampaignDeletion(notify);
 startSubscriptionShutdown();
 startIpLicenses();
 await query('DELETE FROM sessions WHERE expires_at<=UTC_TIMESTAMP()');

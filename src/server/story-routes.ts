@@ -130,6 +130,16 @@ export function registerStoryRoutes(app:Express,ctx:Context){
   });
   await ctx.notify(c.id);res.json({ok:true});
  }));
+ app.delete(path+'/history/encounters/:entryId',route(async(req,res)=>{
+  const {c,gm}=await guard(req);requireGm(gm);const id=z.string().uuid().parse(req.params.entryId);
+  await tx(c.id,async db=>{const r=await db.query('DELETE FROM encounters WHERE campaign_id=? AND id=?',[c.id,id]);if(!r.affectedRows)ctx.fail(404,'Encounter not found');});
+  await ctx.notify(c.id);res.json({ok:true});
+ }));
+ app.delete(path+'/history/sessions/:entryId',route(async(req,res)=>{
+  const {c,gm}=await guard(req);requireGm(gm);const id=z.string().uuid().parse(req.params.entryId);
+  await tx(c.id,async db=>{const [session]=await db.query('SELECT ended_at FROM live_sessions WHERE campaign_id=? AND id=? FOR UPDATE',[c.id,id]);if(!session)ctx.fail(404,'Session not found');if(!session.ended_at)ctx.fail(409,'End the live session before deleting it');await db.query('DELETE FROM live_sessions WHERE campaign_id=? AND id=?',[c.id,id]);});
+  await ctx.notify(c.id);res.json({ok:true});
+ }));
  app.get(path+'/history',route(async(req,res)=>{
   const {c,gm}=await guard(req),page=z.coerce.number().int().min(0).max(10000).default(0).parse(req.query.page),limit=30,offset=page*limit;
   const sessions=await query('SELECT l.id,l.title,l.mode,l.started_at,l.ended_at,r.summary,r.gm_notes,r.published,r.revision,(SELECT COUNT(*) FROM dice_rolls d WHERE d.campaign_id=l.campaign_id AND d.visibility=\'public\' AND d.created_at>=l.started_at AND (l.ended_at IS NULL OR d.created_at<=l.ended_at)) AS roll_count FROM live_sessions l LEFT JOIN session_reports r ON r.session_id=l.id WHERE l.campaign_id=? ORDER BY l.started_at DESC,l.id DESC LIMIT ? OFFSET ?',[c.id,limit+1,offset]);
